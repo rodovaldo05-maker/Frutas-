@@ -11,6 +11,9 @@ import { ATTACKS, Guard, computeDamage, inReach, isFrontal, reactionTime, timing
 import { MOVE } from '../movement/config.js';
 import { clamp, damp, lerp, lerpAngle, wrapAngle } from '../core/math.js';
 import { trimShadows, LOD_FAR, LOD_FACE } from '../characters/shadows.js';
+
+// inimigo ocioso a mais que isso do jogador (em x ou z) não roda a inteligência
+const SLEEP_RANGE = 160;
 import { bakeStatic } from '../optimization/bake.js';
 
 export const ARENA = { x: -16, z: -10, radius: 15 };
@@ -312,6 +315,8 @@ export class Recruta {
     this.t += dt;
     this.clock += dt;
     this.arenaRef = arena;
+    // longe de tudo (atualização 31): parado em casa, curado e sem efeitos, não precisa pensar
+    if (this.state === 'idle' && this.health >= this.maxHealth && !(this.burn > 0) && !(this.frozen > 0) && (Math.abs(player.pos.x - this.home.x) > SLEEP_RANGE || Math.abs(player.pos.z - this.home.z) > SLEEP_RANGE) && Math.hypot(this.pos.x - this.home.x, this.pos.z - this.home.z) < 1) return;
     this.updateEffects(dt);
     this.recentT = Math.max(0, this.recentT - dt);
     if (this.recentT <= 0) this.recentHits = 0;
@@ -591,6 +596,8 @@ export class Recruta {
     const far = Math.abs(playerPos.x - this.pos.x) > LOD_FAR || Math.abs(playerPos.z - this.pos.z) > LOD_FAR;
     const visible = this.state !== 'gone' && !far;
     body.root.visible = visible;
+    body.root.matrixWorldAutoUpdate = visible; // longe: nem recalcula as ~68 peças do corpo (atualização 31)
+    this.tag.sprite.matrixWorldAutoUpdate = visible;
     this.tag.sprite.visible = visible && this.alive && playerPos.distanceTo(this.pos) < (this.arenaRef?.tagRange ?? 26);
     if (!visible) return;
     this.face.setDetail(playerPos.distanceTo(this.pos) < LOD_FACE);

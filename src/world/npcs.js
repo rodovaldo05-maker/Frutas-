@@ -223,6 +223,9 @@ export function buildMarket({ scene, physics, field, data, extra = [] }) {
         const far = Math.abs(playerPos.x - n.x) > LOD_FAR || Math.abs(playerPos.z - n.z) > LOD_FAR;
         const hid = !!n.hidden?.(); // NPC da Ilha Oculta antes do enigma
         n.body.root.visible = !far && !hid;
+        n.body.root.matrixWorldAutoUpdate = !far && !hid; // longe: não recalcula o corpo (atualização 31)
+        n.tag.matrixWorldAutoUpdate = !far && !hid;
+        n.props.matrixWorldAutoUpdate = !far;
         if (far || hid) {
           n.tag.visible = false;
           continue;

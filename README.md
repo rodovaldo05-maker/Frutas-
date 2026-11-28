@@ -128,6 +128,10 @@ efeito da fruta disparado pelo evento de impacto, variante na forma híbrida (ca
 acompanham o golpe) e um indicador discreto 1/4 a 4/4. Fichas em
 [docs/14-m1-fichas.md](docs/14-m1-fichas.md).
 
+Desempenho (atualização 31): inimigos parados longe do jogador param de pensar e os corpos
+longe deixam de ser recalculados a cada quadro (a atualização do jogo caiu de ~3,3 ms para
+~1,3 ms por quadro no navegador).
+
 Diárias e conquistas (atualização 30): três missões diárias pelo calendário, com Baú Diário e
 sequência de dias, e 28 conquistas com recompensas e títulos para usar.
 

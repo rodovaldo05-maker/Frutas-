@@ -103,5 +103,6 @@ que a anterior entregou. Os detalhes de cada sistema estão nos docs 02 a 12.
 | 28 | **Terceiro Mar** (doc 02) | Ilhas finais e chefes de alto nível | Navegar e derrotar os chefes | **Feita** (7 ilhas com mecânicas, enigma da Ilha Oculta, Lua de Sangue, Navio Fantasma, Maré Celeste) |
 | 29 | **NPCs com missões nas ilhas** | Um NPC de missão em cada uma das 24 ilhas dos três mares, com corrente de 3 missões (caça, desafio da ilha, chefe), marcadores "!" e "?", aba Ilhas, rastreador e carta | Aceitar, cumprir e receber as 72 missões | **Feita** |
 | 30 | **Missões diárias e conquistas** | 3 diárias por dia do calendário com Baú Diário e sequência de dias; 28 conquistas com recompensa e título; contadores de estatísticas | Fechar as diárias e liberar conquistas | **Feita** |
+| 31 | **Desempenho** | Inimigos ociosos longe do jogador (a mais de 160 m em x ou z) não rodam a inteligência; corpos de inimigos, NPCs e moradores longe e invisíveis não recalculam as ~68 peças por quadro (`matrixWorldAutoUpdate`). Medido no navegador: inteligência dos inimigos 1,7 → 0,15 ms por quadro; atualização do jogo 3,3 → 1,3 ms | Regressão sem valores inválidos; inimigo acorda ao chegar perto | **Feita** (falta medir num aparelho real) |
 
 Por último: multijogador opcional (doc 00, fase F8; precisa de servidor hospedado).

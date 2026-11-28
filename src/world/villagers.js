@@ -99,6 +99,8 @@ export class Villagers {
     for (const m of this.list) {
       const show = m.near;
       m.body.root.visible = show;
+      m.body.root.matrixWorldAutoUpdate = show; // longe: não recalcula o corpo (atualização 31)
+      m.tag.matrixWorldAutoUpdate = show;
       if (!show) {
         m.tag.visible = false;
         continue;

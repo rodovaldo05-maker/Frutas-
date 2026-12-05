@@ -1,14 +1,8 @@
-// Visualizador do corpo base (corpo.html): dois lutadores numa arena simples, câmera de lado
-// (2.5D) ou girando, troca de pose, expressão, tom de pele, cabelo, olhos e físico.
+// Visualizador do corpo base (corpo.html): o viajante voxel da Edição 18 numa arena simples.
+// Vistas: luta 2.5D (dois lutadores), folha (frente, 3/4, lado, costas) e giro.
 
 import * as THREE from 'three';
-import { buildFighter, normalizeRecipe } from './fighter.js';
-import { PHYSIQUES, PHYSIQUE_IDS } from './rig.js';
-import { STYLES, STYLE_IDS } from './styles.js';
-import { SLOTS, partsForSlot, cacheStats } from './parts.js';
-import { FORM_KITS, applyForm } from './forms.js';
-import { POSES, POSE_FACE } from './poses.js';
-import { SKIN_TONES, Pixels, rgb } from './pixelSkin.js';
+import { createFighter, FIGHT_CLIPS, PALETTES } from './voxelBody.js';
 
 const canvas = document.getElementById('cena');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -52,16 +46,23 @@ const rimLight = new THREE.DirectionalLight('#9fc4ff', 0.9);
 rimLight.position.set(-5, 4, -6);
 scene.add(rimLight);
 
-// chão da arena: lajotas de pedra em pixel art + anel dourado no centro
+// chão da arena: lajotas de pedra + anel dourado no centro
 (() => {
-  const p = new Pixels(128, 128, 3);
-  p.fill(rgb('#8d8a93'), 0.06);
-  for (let i = 0; i < 128; i += 32) for (let x = 0; x < 128; x++) {
-    p.shade(x, i, 0.62);
-    p.shade(i + ((x >> 5) % 2) * 16, x, 0.62);
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  g.fillStyle = '#8d8a93';
+  g.fillRect(0, 0, 128, 128);
+  for (let n = 0; n < 900; n++) {
+    g.fillStyle = `rgba(0,0,0,${Math.random() * 0.08})`;
+    g.fillRect(Math.floor(Math.random() * 128), Math.floor(Math.random() * 128), 2, 2);
   }
-  for (let n = 0; n < 220; n++) p.shade(Math.floor(p.rand() * 128), Math.floor(p.rand() * 128), 0.82);
-  const tex = new THREE.CanvasTexture(p.toCanvas());
+  g.fillStyle = 'rgba(30,28,40,0.45)';
+  for (let i = 0; i < 128; i += 32) {
+    g.fillRect(0, i, 128, 1);
+    for (let x = 0; x < 128; x += 32) g.fillRect(x + ((i / 32) % 2) * 16, i, 1, 32);
+  }
+  const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.repeat.set(10, 10);
   tex.magFilter = THREE.NearestFilter;
@@ -73,9 +74,7 @@ scene.add(rimLight);
   const ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 2.8, 64), new THREE.MeshStandardMaterial({ color: '#c9a24a', roughness: 0.6, metalness: 0.3 }));
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.005;
-  ring.receiveShadow = true;
   scene.add(ring);
-  // colunas ao fundo
   const stone = new THREE.MeshStandardMaterial({ color: '#7b7684', roughness: 0.95 });
   for (let i = -4; i <= 4; i++) {
     const h = 3 + (i % 2 === 0 ? 1.2 : 0);
@@ -92,166 +91,80 @@ scene.add(rimLight);
 
 const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
 
-// ---------------------------------------------------------------- lutadores (por receita)
-const recipes = [
-  normalizeRecipe({}),
-  normalizeRecipe({ physique: 'forte', look: { hair: '#b3262f', eyes: '#e2343c', skin: SKIN_TONES[2], cloth: '#3a1f24', trim: '#d0503c' }, parts: { cabelo: 'cabelo_chamas', maos: 'faixas', pernas: 'calca_larga' } }),
-];
-const fighters = [null, null];
-const sheet = []; // vista "folha": 4 cópias
+// ---------------------------------------------------------------- lutadores
+const palettes = ['viajante', 'carmesim'];
+let fighters = [];
+let sheet = [];
+let mode = 'luta'; // luta | folha | giro
+let clipName = 'Guarda em repouso';
 let selected = 0;
-let poseName = 'base';
-let mode = 'tipos'; // tipos | folha | luta | giro | rosto
 let spin = 0.6;
-let form = 'humana';
+const ready = { done: false };
 
 function place() {
-  for (let i = 0; i < 2; i++) {
-    const f = fighters[i];
-    if (!f) continue;
-    f.root.visible = mode === 'luta' || ((mode === 'giro' || mode === 'rosto') && i === selected);
+  fighters.forEach((f, i) => {
+    f.root.visible = mode === 'luta' || (mode === 'giro' && i === selected);
     if (mode === 'luta') {
       f.root.rotation.y = i === 0 ? Math.PI / 2 - 0.55 : -Math.PI / 2 + 0.55;
-      f.base = [i === 0 ? -1.25 : 1.25, 0];
-    } else f.base = [0, 0];
-  }
-  for (const c of sheet) c.root.visible = mode === 'folha';
-  if (mode === 'tipos' && !lineup.length) buildLineup();
-  for (const c of lineup) c.root.visible = mode === 'tipos';
-}
-
-// vista "tipos": os 7 corpos lado a lado, mesma aparência
-const lineup = [];
-function buildLineup() {
-  for (const c of lineup.splice(0)) {
-    scene.remove(c.root);
-    c.dispose();
-  }
-  STYLE_IDS.forEach((id, k) => {
-    const c = buildFighter({ ...recipes[selected], style: id });
-    c.setPose(poseName, { instant: true });
-    c.root.rotation.y = 0.3;
-    c.base = [(k - (STYLE_IDS.length - 1) / 2) * 1.75, 0];
-    c.state.blinkIn = 1 + k * 0.7;
-    scene.add(c.root);
-    lineup.push(c);
+      f.root.position.set(i === 0 ? -1.3 : 1.3, 0, 0);
+    } else f.root.position.set(0, 0, 0);
   });
+  sheet.forEach((c) => (c.root.visible = mode === 'folha'));
 }
 
-function currentRecipe(i) {
-  return form === 'humana' ? recipes[i] : applyForm(recipes[i], form.split(':')[0], form.split(':')[1]);
-}
-function rebuild(i) {
-  if (fighters[i]) {
-    scene.remove(fighters[i].root);
-    fighters[i].dispose();
-  }
-  const f = buildFighter(currentRecipe(i));
-  f.setPose(poseName, { instant: true });
-  f.setExpression(POSE_FACE[poseName] ?? 'neutro');
-  f.base = [0, 0];
-  scene.add(f.root);
-  fighters[i] = f;
-  if (i === selected) rebuildSheet();
-  place();
-}
-function rebuildSheet() {
-  for (const c of sheet.splice(0)) {
-    scene.remove(c.root);
-    c.dispose();
-  }
-  [0, Math.PI / 2, Math.PI, 0.6].forEach((yaw, k) => {
-    const c = buildFighter(currentRecipe(selected));
-    c.setPose(poseName, { instant: true });
-    c.root.rotation.y = yaw;
-    c.base = [(k - 1.5) * 1.75, 0];
-    c.state.blinkIn = 1 + k;
-    scene.add(c.root);
-    sheet.push(c);
+async function build() {
+  for (const f of [...fighters, ...sheet]) f.dispose();
+  fighters = await Promise.all(palettes.map((p) => createFighter({ palette: p })));
+  sheet = await Promise.all([0, 0.6, Math.PI / 2, Math.PI].map(() => createFighter({ palette: palettes[selected] })));
+  sheet.forEach((c, k) => {
+    c.root.rotation.y = [0, 0.6, Math.PI / 2, Math.PI][k];
+    c.root.position.set((k - 1.5) * 1.9, 0, 0);
   });
-  place();
-}
-rebuild(0);
-rebuild(1);
-
-function setPose(name) {
-  poseName = name;
-  for (const f of [...fighters, ...sheet, ...lineup]) {
-    f.setPose(name);
-    f.setExpression(POSE_FACE[name] ?? 'neutro');
+  for (const f of [...fighters, ...sheet]) {
+    scene.add(f.root);
+    f.play(clipName);
   }
+  place();
+  ready.done = true;
+  refreshUi();
+}
+
+function playAll(name) {
+  clipName = name;
+  for (const f of [...fighters, ...sheet]) f.play(name, { loop: true });
   refreshUi();
 }
 
 // ---------------------------------------------------------------- interface
 const ui = document.getElementById('painel');
-const swatch = (list, key, label) => `<div class="row"><span>${label}</span>${list.map((c) => `<button class="sw" data-look="${key}" data-v="${c}" style="background:${c}"></button>`).join('')}</div>`;
 const chips = (list, attr, label, cur) => `<div class="row"><span>${label}</span>${list.map(([v, txt]) => `<button class="chip ${cur === v ? 'on' : ''}" data-${attr}="${v}">${txt}</button>`).join('')}</div>`;
-const FORMS = [['humana', 'Humana'], ...Object.keys(FORM_KITS).map((k) => [k, k.replace(':', ' ')])];
-
 function refreshUi() {
-  const R = recipes[selected];
-  const slotRows = SLOTS.map((slot) => {
-    const list = partsForSlot(slot);
-    if (list.length < 2) return '';
-    return `<div class="row"><span>${slot}</span>${list.map((p) => `<button class="chip ${R.parts[slot] === p.id ? 'on' : ''}" data-slot="${slot}" data-v="${p.id}">${p.nome}</button>`).join('')}</div>`;
-  }).join('');
   ui.innerHTML = `
-    ${chips([['tipos', '7 estilos'], ['folha', 'Folha'], ['luta', 'Luta 2.5D'], ['giro', 'Girar'], ['rosto', 'Rosto']], 'mode', 'Vista', mode)}
-    ${chips(Object.keys(POSES).map((p) => [p, p]), 'pose', 'Pose', poseName)}
+    ${chips([['luta', 'Luta 2.5D'], ['folha', 'Folha'], ['giro', 'Girar']], 'mode', 'Vista', mode)}
+    ${chips(FIGHT_CLIPS.map((c) => [c, c]), 'clip', 'Movimento', clipName)}
     ${chips([['0', 'Jogador 1'], ['1', 'Jogador 2']], 'sel', 'Editar', String(selected))}
-    ${chips(FORMS, 'form', 'Forma', form)}
-    ${chips(STYLE_IDS.map((p) => [p, STYLES[p].nome]), 'style', 'Estilo', R.style)}
-    ${chips(PHYSIQUE_IDS.map((p) => [p, PHYSIQUES[p].nome]), 'phys', 'Corpo', R.physique)}
-    ${slotRows}
-    ${swatch(SKIN_TONES.concat('#e9a76c'), 'skin', 'Pele')}
-    ${swatch(['#d8c8ee', '#ecebf2', '#1d1b24', '#b3262f', '#e7b53c', '#3a6be0', '#4fbf7a'], 'hair', 'Cabelo')}
-    ${swatch(['#c8601c', '#d3242c', '#2a7bd6', '#e2a21b', '#3fae5a', '#8a46d8'], 'eyes', 'Olhos')}
-    ${swatch(['#2a2a35', '#3a1f24', '#e9e6dc', '#1f4a7a', '#2f5a35'], 'cloth', 'Roupa')}
-    <div class="row muted">cache: ${JSON.stringify(cacheStats())}</div>`;
+    ${chips(Object.keys(PALETTES).map((p) => [p, p]), 'pal', 'Cores', palettes[selected])}
+    <div class="row muted">Modelo: viajante voxel · FRUTO Edição 18 (${fighters[0]?.clips.length ?? 0} clipes)</div>`;
 }
 ui.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   const d = b.dataset;
-  const R = recipes[selected];
   if (d.mode) {
     mode = d.mode;
     place();
-  } else if (d.sel) {
+  } else if (d.clip) return playAll(d.clip);
+  else if (d.sel) {
     selected = Number(d.sel);
-    rebuildSheet();
-  } else if (d.pose) {
-    setPose(d.pose);
-    return;
-  } else if (d.form) {
-    form = d.form;
-    rebuild(0);
-    rebuild(1);
-  } else if (d.style) {
-    R.style = d.style;
-    rebuild(selected);
-  } else if (d.phys) {
-    R.physique = d.phys;
-    rebuild(selected);
-  } else if (d.slot) {
-    R.parts[d.slot] = d.v;
-    // troca barata: só o encaixe muda no lutador já montado
-    if (form === 'humana') {
-      fighters[selected].setPart(d.slot, d.v);
-      for (const c of sheet) c.setPart(d.slot, d.v);
-    } else rebuild(selected);
-  } else if (d.look) {
-    R.look[d.look] = d.v;
-    rebuild(selected);
-  }
-  if (lineup.length && !d.mode) {
-    buildLineup();
-    place();
+    build();
+  } else if (d.pal) {
+    palettes[selected] = d.pal;
+    build();
   }
   refreshUi();
 });
 refreshUi();
+build();
 
 // arrastar gira no modo Girar
 let drag = null;
@@ -259,7 +172,7 @@ canvas.addEventListener('pointerdown', (e) => (drag = e.clientX));
 window.addEventListener('pointerup', () => (drag = null));
 window.addEventListener('pointermove', (e) => {
   if (drag === null || mode !== 'giro') return;
-  fighters[selected].root.rotation.y += (e.clientX - drag) * 0.01;
+  fighters[selected] && (fighters[selected].root.rotation.y += (e.clientX - drag) * 0.01);
   drag = e.clientX;
   spin = 0;
 });
@@ -278,33 +191,23 @@ const clock = new THREE.Clock();
 const loop = { paused: false };
 function frame() {
   const dt = loop.paused ? 0 : Math.min(0.05, clock.getDelta());
-  for (const f of [...fighters, ...sheet, ...lineup]) {
-    if (!f.root.visible) continue;
-    f.update(dt);
-    f.root.position.set(f.base[0], 0, f.base[1]);
-  }
-  if (mode === 'tipos') {
-    camera.position.set(0, 1.45, 16.5);
-    camera.lookAt(0, 1.25, 0);
-  } else if (mode === 'folha') {
-    camera.position.set(0, 1.35, 9.2);
+  for (const f of [...fighters, ...sheet]) if (f.root.visible) f.update(dt);
+  if (mode === 'folha') {
+    camera.position.set(0, 1.4, 10.2);
     camera.lookAt(0, 1.2, 0);
   } else if (mode === 'luta') {
     camera.position.set(0, 1.55, 8.6);
     camera.lookAt(0, 1.05, 0);
-  } else if (mode === 'rosto') {
-    camera.position.set(0, 2.05, 1.9);
-    camera.lookAt(0, 1.98, 0);
   } else {
     const f = fighters[selected];
-    f.root.rotation.y += dt * spin;
+    if (f) f.root.rotation.y += dt * spin;
     camera.position.set(0, 1.5, 6.2);
     camera.lookAt(0, 1.12, 0);
   }
   renderer.render(scene, camera);
-  requestAnimationFrame(frame);
+requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
 
 // ganchos para teste automático
-window.__corpo = { fighters, sheet, lineup, setMode2: (m) => { mode = m; place(); refreshUi(); }, recipes, setPose, rebuild, rebuildSheet, setForm: (f) => { form = f; rebuild(0); rebuild(1); refreshUi(); }, loop, camera, setMode: (m) => { mode = m; place(); refreshUi(); }, setSpin: (v) => (spin = v), select: (i) => { selected = i; place(); refreshUi(); } };
+window.__corpo = { get fighters() { return fighters; }, get sheet() { return sheet; }, ready, loop, camera, playAll, setMode: (m) => { mode = m; place(); refreshUi(); }, setSpin: (v) => (spin = v) };

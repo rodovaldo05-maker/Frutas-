@@ -1,26 +1,26 @@
 // HUD da luta no layout da arte de referência (peças geradas no SpriteCook, em src/assets/fighter/hud):
-// retrato + barra de vida de cada jogador, emblema central, placas de fruta/estilo, barras de
-// Fúria e Poder da Fruta, analógico e botões de ação (o Golpe Fatal muda com a fruta).
-// Só visual e animação por enquanto: os botões tocam golpes no Jogador 1, sem dano.
+// cada jogador tem retrato + barra de vida + placa de nível/estilo + placa da fruta; no centro o
+// emblema; embaixo as barras de Fúria e Poder, o analógico e os botões de ação em arco em volta do
+// Golpe Fatal. Só visual e animação por enquanto: os botões tocam golpes no Jogador 1, sem dano.
 
 import '@fontsource/cinzel/latin-900.css';
 import '@fontsource/inter/latin-800.css';
 import './fightHud.css';
 import { fruitById } from './fruits.js';
-import { baseArt as A, golpeArt, themedPiece, layoutOf } from './fruitThemes.js';
-
-const golpeDe = (id) => golpeArt(id) ?? A('botao_golpe');
+import { baseArt as A, themedPiece, layoutOf } from './fruitThemes.js';
 
 // botões: [id, rótulo, sub-rótulo, arte]
 const BUTTONS = [
-  ['defesa', 'Defesa', '', 'botao_defesa'],
   ['transformar', 'Transformar', '', 'botao_transformar'],
+  ['defesa', 'Defesa', '', 'botao_defesa'],
   ['dash', 'Dash', '', 'botao_dash'],
-  ['especial', 'Especial', '', 'botao_especial'],
   ['forte', 'Forte', '(Chutes)', 'botao_forte'],
+  ['especial', 'Especial', '', 'botao_especial'],
   ['ataque', 'Ataque', '(Socos)', 'botao_ataque'],
   ['golpe', 'Golpe Fatal', '', 'botao_golpe'],
 ];
+
+const VIDA_VARS = ['--t-top', '--t-h', '--t-l', '--t-r', '--aba-top', '--aba-l', '--t2', '--vida-h'];
 
 export function createFightHud({ onAction, onMove } = {}) {
   const el = document.createElement('div');
@@ -32,20 +32,17 @@ export function createFightHud({ onAction, onMove } = {}) {
       <div class="vida">
         <img class="quadro" data-peca="barra_vida" data-j="${i}" src="${A('barra_vida')}" alt="">
         <span class="aba">Jogador ${i + 1}</span>
-        <div class="trilho"><i class="cheio"></i><b class="pct">100%</b></div>
+        <div class="trilho"><i class="perda"></i><i class="cheio"></i><b class="pct">100%</b></div>
         <div class="trilho2"><i></i></div>
       </div>
-      <div class="nivel"><div class="fundo" data-peca="placa_info" data-j="${i}"></div><span><b>Nv. 100</b> <em class="estilo"></em></span></div>
+      <div class="nivel"><div class="fundo" data-peca="placa_info" data-j="${i}"></div><span><b>Nv. 100</b><em class="estilo"></em></span></div>
+      <div class="placa fruta"><div class="fundo" data-peca="placa_info" data-j="${i}"></div>
+        <span class="med"><img class="aro" data-peca="medalhao" data-j="${i}" src="${A('medalhao')}" alt=""><img class="ico" alt=""></span>
+        <span class="txt"><b class="nome-fruta">—</b><em>Forma <span class="forma">Humana</span></em></span></div>
     </div>`).join('')}
     <div class="centro">
       <div class="logo">Fruto<br>Perdido</div>
       <div class="emblema"><img src="${A('emblema_centro')}" alt=""><span>∞</span></div>
-    </div>
-    <div class="placas">
-      <div class="placa fruta"><div class="fundo" data-peca="placa_info" data-j="0"></div><span class="med"><img class="aro" data-peca="medalhao" data-j="0" src="${A('medalhao')}" alt=""><img class="ico" alt=""></span>
-        <span class="txt"><span><b>Fruta:</b> <em class="nome-fruta"></em></span><span><b>Forma:</b> <em class="forma">Humana</em></span></span></div>
-      <div class="placa estilo-luta"><div class="fundo" data-peca="placa_info" data-j="0"></div><span class="med"><img class="aro" data-peca="medalhao" data-j="0" src="${A('medalhao')}" alt=""><img class="ico" data-peca="botao_ataque" data-j="0" src="${A('botao_ataque')}" alt=""></span>
-        <span class="txt"><span><b>Estilo de Luta:</b></span><span><em class="estilo"></em></span></span></div>
     </div>
     <div class="energias">
       <div class="energia furia"><img src="${A('barra_furia')}" alt=""><span class="rot">Fúria</span><div class="trilho"><i style="width:75%"></i></div><b class="pct">75%</b></div>
@@ -53,8 +50,9 @@ export function createFightHud({ onAction, onMove } = {}) {
     </div>
     <div class="analogico"><img class="base" src="${A('joystick_base')}" alt=""><img class="pino" src="${A('joystick_botao')}" alt=""></div>
     <div class="acoes">${BUTTONS.map(([id, rot, sub, img]) => `
-      <button class="acao ${id}" data-acao="${id}"><img data-peca="${img}" data-j="0" src="${A(img)}" alt=""><span>${rot}${sub ? `<small>${sub}</small>` : ''}</span></button>`).join('')}
-    </div>`;
+      <button class="acao ${id}" data-acao="${id}" aria-label="${rot}"><img data-peca="${img}" data-j="0" src="${A(img)}" alt=""><span>${rot}${sub ? `<small>${sub}</small>` : ''}</span></button>`).join('')}
+    </div>
+    <div class="aviso" hidden></div>`;
   document.body.appendChild(el);
 
   const $ = (s) => el.querySelector(s);
@@ -70,6 +68,7 @@ export function createFightHud({ onAction, onMove } = {}) {
     const solta = () => b.classList.remove('apertado');
     b.addEventListener('pointerup', solta);
     b.addEventListener('pointerleave', solta);
+    b.addEventListener('pointercancel', solta);
   });
 
   // analógico: o pino segue o dedo dentro da base; devolve direção -1..1
@@ -92,25 +91,30 @@ export function createFightHud({ onAction, onMove } = {}) {
   stick.addEventListener('pointerdown', (e) => {
     dragId = e.pointerId;
     stick.setPointerCapture(e.pointerId);
+    stick.classList.add('ativo');
     moveStick(e);
   });
   stick.addEventListener('pointermove', (e) => e.pointerId === dragId && moveStick(e));
   const release = (e) => {
     if (e.pointerId !== dragId) return;
     dragId = null;
+    stick.classList.remove('ativo');
     pin.style.transform = 'translate(-50%, -50%)';
     onMove?.(0, 0);
   };
   stick.addEventListener('pointerup', release);
   stick.addEventListener('pointercancel', release);
 
+  // aviso grande no meio da tela ("Lute!")
+  const aviso = $('.aviso');
+  let avisoTimer = 0;
+
   return {
     el,
     setVisible(v) {
       el.hidden = !v;
     },
-    // fruta de cada jogador: ícone do Golpe Fatal (J1) e placa "Fruta"
-    // cada fruta tem seu conjunto: bordas do lado de cada jogador e botões/placas/poder do J1
+    // cada fruta tem seu conjunto: bordas/placas do lado de cada jogador e botões/poder do J1
     setFruits(picks) {
       el.querySelectorAll('[data-peca]').forEach((node) => {
         const t = themedPiece(picks[Number(node.dataset.j)], node.dataset.peca);
@@ -121,31 +125,42 @@ export function createFightHud({ onAction, onMove } = {}) {
       });
       players.forEach((p, i) => {
         const L = layoutOf(picks[i]);
-        for (const k of ['--t-top', '--t-h', '--t-l', '--t-r', '--aba-top', '--aba-l', '--t2', '--vida-h']) p.style.removeProperty(k);
+        for (const k of VIDA_VARS) p.style.removeProperty(k);
         for (const [k, v] of Object.entries(L.vida ?? {})) p.style.setProperty(k, v);
+        p.style.setProperty('--placa-k', L.placa?.k ?? 0.88);
+        p.style.setProperty('--placa-corte', L.placa?.corte ?? '0 14%');
+        const f = fruitById(picks[i]);
+        p.style.setProperty('--cor', f?.cor ?? '#c9a24a');
+        const ico = p.querySelector('.fruta .ico');
+        ico.hidden = !f;
+        if (f) ico.src = f.icone;
+        p.querySelector('.nome-fruta').textContent = f?.nome ?? 'Sem fruta';
       });
-      for (const [sel, i] of [['.j1 .nivel', 0], ['.j2 .nivel', 1], ['.placas', 0]]) {
-        const L = layoutOf(picks[i]);
-        const node = $(sel);
-        node.style.setProperty('--placa-k', L.placa?.k ?? 0.88);
-        node.style.setProperty('--placa-corte', L.placa?.corte ?? '0 14%');
-      }
-      const f1 = fruitById(picks[0]);
-      $('.placa.fruta .ico').src = f1 ? golpeDe(f1.id) : A('botao_transformar');
-      $('.nome-fruta').textContent = f1?.nome ?? '—';
-      players.forEach((p, i) => p.style.setProperty('--cor', fruitById(picks[i])?.cor ?? '#c9a24a'));
+      el.style.setProperty('--cor-botao', fruitById(picks[0])?.cor ?? '#ffd75a');
     },
     setStyles(names) {
       players.forEach((p, i) => (p.querySelector('.estilo').textContent = names[i]));
-      $('.estilo-luta .estilo').textContent = names[0];
     },
-    setForm(name) {
-      $('.forma').textContent = name;
+    setForm(name, i = 0) {
+      players[i].querySelector('.forma').textContent = name;
+      players[i].classList.toggle('transformado', name !== 'Humana');
     },
     setHealth(i, v) {
       const p = Math.max(0, Math.min(1, v));
-      players[i].querySelector('.cheio').style.width = `${p * 100}%`;
-      players[i].querySelector('.pct').textContent = `${Math.round(p * 100)}%`;
+      const bar = players[i];
+      bar.querySelector('.cheio').style.width = `${p * 100}%`;
+      bar.querySelector('.perda').style.width = `${p * 100}%`;
+      bar.querySelector('.pct').textContent = `${Math.round(p * 100)}%`;
+      bar.classList.toggle('critico', p <= 0.25);
+    },
+    announce(text, ms = 1300) {
+      aviso.textContent = text;
+      aviso.hidden = false;
+      aviso.classList.remove('anima');
+      void aviso.offsetWidth;
+      aviso.classList.add('anima');
+      clearTimeout(avisoTimer);
+      avisoTimer = setTimeout(() => (aviso.hidden = true), ms);
     },
     // retrato desenhado a partir do lutador 3D (canvas de origem já com a imagem)
     setPortrait(i, source, sx, sy, sw, sh) {

@@ -91,7 +91,33 @@ scene.add(rimLight);
   scene.add(wall);
 })();
 
-const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+
+// câmera da luta: os dois lutadores ficam entre a HUD de cima e a de baixo e cabem na largura
+// entre o analógico e os botões, em qualquer proporção de tela
+const FIGHT_BOX = { h: 2.55, w: 5.2 };
+const camTmp = new THREE.Vector3();
+function fitFightCamera() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const u = Math.min(h / 100, w * 0.0042);
+  const top = (u * 25) / h;
+  const bottom = (u * 12) / h;
+  const band = 1 - top - bottom;
+  const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const dist = Math.max(FIGHT_BOX.h / (2 * t * band * 0.8), FIGHT_BOX.w / (2 * t * camera.aspect * 0.52));
+  const visH = 2 * dist * t;
+  const slack = Math.max(0, band - FIGHT_BOX.h / visH);
+  const feet = 1 - bottom - slack * 0.45; // fração da tela (de cima) onde ficam os pés
+  let y = 1.2;
+  for (let k = 0; k < 4; k++) {
+    camera.position.set(0, y, dist);
+    camera.lookAt(0, y - 0.32, 0);
+    camera.updateMatrixWorld();
+    const ndc = camTmp.set(0, 0, 0).project(camera).y;
+    y += (ndc - (1 - 2 * feet)) * (visH / 2);
+  }
+}
 
 // ---------------------------------------------------------------- lutadores
 const players = [
@@ -188,8 +214,12 @@ const fightHud = createFightHud({
     }
     if (DAMAGE[id]) {
       hp2 -= DAMAGE[id];
-      if (hp2 <= 0) hp2 = 1;
-      fightHud.setHealth(1, hp2);
+      fightHud.setHealth(1, Math.max(0, hp2));
+      if (hp2 <= 0) {
+        fightHud.announce('K.O.!');
+        hp2 = 1;
+        setTimeout(() => fightHud.setHealth(1, hp2), 1400);
+      }
     }
   },
   onMove(x) {
@@ -197,7 +227,7 @@ const fightHud = createFightHud({
   },
 });
 fightHud.setStyles(['Guerreiro Absoluto', 'Pernas Tempestuosas']);
-const fruitUi = createFruitUi({ onChange: (p) => fightHud.setFruits(p) });
+const fruitUi = createFruitUi({ onChange: (p) => fightHud.setFruits(p), onFight: () => mode === 'luta' && fightHud.announce('Lute!') });
 fightHud.setFruits(fruitUi.picks);
 document.getElementById('trocarFruta').addEventListener('click', () => fruitUi.open());
 if (!fruitUi.picks[0] || !fruitUi.picks[1]) fruitUi.open();
@@ -206,6 +236,7 @@ const swatches = (region, label) => `<div class="row"><span>${label}</span>${COL
 function refreshUi() {
   const P = players[selected];
   ui.innerHTML = `
+    <div class="cabp"><b>Painel de teste</b><button data-fechar aria-label="Fechar">✕</button></div>
     ${chips([['luta', 'Luta 2.5D'], ['folha', 'Folha'], ['fisicos', 'Físicos'], ['giro', 'Girar']], 'mode', 'Vista', mode)}
     ${chips(FIGHT_CLIPS.map((c) => [c, c]), 'clip', 'Movimento', clipName)}
     ${chips([['0', 'Jogador 1'], ['1', 'Jogador 2']], 'sel', 'Editar', String(selected))}
@@ -221,6 +252,7 @@ ui.addEventListener('click', (e) => {
   if (!b) return;
   const d = b.dataset;
   const P = players[selected];
+  if ('fechar' in d) return ui.classList.add('fechado');
   if (d.mode) {
     mode = d.mode;
     place();
@@ -274,8 +306,7 @@ function frame() {
     camera.position.set(0, 1.4, 10.6);
     camera.lookAt(0, 1.2, 0);
   } else if (mode === 'luta') {
-    camera.position.set(0, 1.55, 8.6);
-    camera.lookAt(0, 1.05, 0);
+    fitFightCamera();
     walk(dt);
   } else {
     const f = fighters[selected];

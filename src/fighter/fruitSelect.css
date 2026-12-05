@@ -1,0 +1,93 @@
+/* Tela de escolha: painel do Jogador 1 | título + grade + botões | painel do Jogador 2 */
+#escolha {
+  --lado: clamp(112px, 19vw, 300px);
+  --pad: max(10px, 2vh);
+  --ouro: #ffd75a;
+  --j1: #f0c040;
+  --j2: #f0504a;
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: var(--lado) minmax(0, 1fr) var(--lado);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-areas: 'j1 cab j2' 'j1 area j2' 'j1 rod j2';
+  column-gap: var(--pad);
+  row-gap: max(6px, 1.4vh);
+  box-sizing: border-box;
+  padding: var(--pad) max(var(--pad), env(safe-area-inset-right)) max(var(--pad), env(safe-area-inset-bottom)) max(var(--pad), env(safe-area-inset-left));
+  color: #f3ead2;
+  font-family: 'Inter', system-ui, sans-serif;
+  background:
+    radial-gradient(ellipse 60% 70% at 0% 50%, color-mix(in srgb, var(--j1) 16%, transparent), transparent 70%),
+    radial-gradient(ellipse 60% 70% at 100% 50%, color-mix(in srgb, var(--j2) 16%, transparent), transparent 70%),
+    radial-gradient(ellipse at 50% 0%, #2c2660, #0b0b1a 70%);
+  user-select: none;
+  -webkit-user-select: none;
+}
+#escolha[hidden] { display: none; }
+#escolha button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+/* ---- cabeçalho */
+#escolha .cab { grid-area: cab; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+#escolha .marca, #escolha h1, #escolha .lado .nome, #escolha .lutar { font-family: 'Cinzel', serif; font-weight: 900; }
+#escolha .marca { font-size: clamp(10px, 2.6vh, 17px); letter-spacing: 0.12em; text-transform: uppercase; color: var(--ouro); background: linear-gradient(#fff3b0, #ffc93a 50%, #d97a12); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+#escolha h1 { margin: 0; font-size: clamp(15px, 4.6vh, 32px); line-height: 1.05; text-transform: uppercase; color: #fff; text-shadow: 0 2px 0 #3a1a50, 0 0 14px rgba(160, 120, 255, 0.45); }
+#escolha .turno { margin: 2px 0 0; padding: 2px 12px; border-radius: 99px; font-size: clamp(10px, 2.2vh, 13px); font-weight: 800; color: #160f1c; }
+#escolha .turno.j1 { background: var(--j1); }
+#escolha .turno.j2 { background: var(--j2); color: #fff; }
+
+/* ---- grade das frutas (o tamanho da célula vem do JS) */
+#escolha .area { grid-area: area; min-height: 0; display: grid; place-items: center; }
+#escolha .grade { --cel: 80px; --gap: 8px; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gap); width: calc(var(--cols, 8) * var(--cel) + (var(--cols, 8) - 1) * var(--gap)); }
+#escolha .grade > .fruta { width: var(--cel); height: calc(var(--cel) * 1.22); }
+#escolha .fruta { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: calc(var(--cel) * 0.02); padding: calc(var(--cel) * 0.08) calc(var(--cel) * 0.05) calc(var(--cel) * 0.06); box-sizing: border-box; min-width: 0; background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--cor) 22%, transparent), transparent 62%), linear-gradient(#25234a, #15142c); border: 2px solid #34325a; border-radius: calc(var(--cel) * 0.14); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 3px 6px rgba(0, 0, 0, 0.35); transition: transform 0.12s, border-color 0.12s, box-shadow 0.12s; }
+#escolha .fruta img { flex: 1 1 0; min-height: 0; width: 100%; object-fit: contain; filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.45)); transition: transform 0.12s; }
+#escolha .fruta span { font-size: clamp(8px, calc(var(--cel) * 0.11), 13px); font-weight: 800; text-align: center; line-height: 1.05; min-height: 2.1em; display: flex; align-items: center; justify-content: center; max-width: 100%; overflow-wrap: anywhere; }
+#escolha .fruta:hover { border-color: var(--cor); transform: translateY(-2px); }
+#escolha .fruta:hover img { transform: scale(1.06); }
+#escolha .fruta:active { transform: scale(0.95); }
+#escolha .fruta.j1 { border-color: var(--j1); box-shadow: 0 0 0 2px rgba(240, 192, 64, 0.35), 0 0 14px rgba(240, 192, 64, 0.5); }
+#escolha .fruta.j2 { border-color: var(--j2); box-shadow: 0 0 0 2px rgba(240, 80, 74, 0.35), 0 0 14px rgba(240, 80, 74, 0.5); }
+#escolha .m { position: absolute; top: 3px; font-style: normal; font-size: clamp(8px, calc(var(--cel) * 0.11), 12px); font-weight: 900; padding: 1px 4px; border-radius: 4px; color: #1a1420; }
+#escolha .m.j1 { left: 3px; background: var(--j1); }
+#escolha .m.j2 { right: 3px; background: var(--j2); color: #fff; }
+
+/* ---- painéis dos jogadores */
+#escolha .lado { grid-row: 1 / -1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: max(4px, 1.4vh); min-height: 0; padding: 10px 8px; border-radius: 16px; border: 2px solid #34325a; background: linear-gradient(180deg, color-mix(in srgb, var(--cor) 20%, #1a1838), #100f22 70%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08); transition: border-color 0.15s, box-shadow 0.15s; overflow: hidden; }
+#escolha .lado.j1 { grid-area: j1; }
+#escolha .lado.j2 { grid-area: j2; }
+#escolha .lado.vez.j1 { border-color: var(--j1); box-shadow: 0 0 18px rgba(240, 192, 64, 0.45), inset 0 0 22px rgba(240, 192, 64, 0.12); }
+#escolha .lado.vez.j2 { border-color: var(--j2); box-shadow: 0 0 18px rgba(240, 80, 74, 0.45), inset 0 0 22px rgba(240, 80, 74, 0.12); }
+#escolha .lado .tag { font-size: clamp(10px, 2.4vh, 14px); font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase; padding: 2px 10px; border-radius: 99px; color: #160f1c; }
+#escolha .lado.j1 .tag { background: var(--j1); }
+#escolha .lado.j2 .tag { background: var(--j2); color: #fff; }
+#escolha .lado .foto { position: relative; width: min(86%, 34vh); aspect-ratio: 1; display: grid; place-items: center; }
+#escolha .lado .foto::before { content: ''; position: absolute; inset: 12%; border-radius: 6px; background: radial-gradient(circle at 50% 45%, color-mix(in srgb, var(--cor) 55%, #222), #0c0b18 72%); }
+#escolha .lado .foto .moldura { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: fill; z-index: 1; }
+#escolha .lado.j2 .foto .moldura { transform: scaleX(-1); }
+#escolha .lado .foto .fr { position: relative; width: 70%; height: 70%; object-fit: contain; filter: drop-shadow(0 0 10px color-mix(in srgb, var(--cor) 80%, transparent)) drop-shadow(0 4px 4px rgba(0, 0, 0, 0.5)); animation: escolha-flutua 2.4s ease-in-out infinite alternate; }
+#escolha .lado .foto b { position: relative; font-size: clamp(22px, 9vh, 60px); color: rgba(255, 255, 255, 0.35); }
+@keyframes escolha-flutua { to { transform: translateY(-5%) scale(1.03); } }
+#escolha .lado .nome { font-size: clamp(12px, 3.4vh, 24px); line-height: 1.05; text-align: center; color: #fff; text-shadow: 0 2px 0 #000; }
+#escolha .lado:not(.pronto) .nome { font-size: clamp(10px, 2.4vh, 15px); color: #b8b2d8; font-family: 'Inter', sans-serif; font-weight: 700; }
+#escolha .lado .conj { display: flex; justify-content: center; gap: 3%; width: 100%; min-height: 0; }
+#escolha .lado .conj img { width: min(23%, 9vh); aspect-ratio: 1; object-fit: contain; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.5)); }
+#escolha .lado .estado { font-size: clamp(9px, 2vh, 12px); color: #b8b2d8; }
+#escolha .lado.vez .estado { color: #fff; }
+
+/* ---- rodapé */
+#escolha .rodape { grid-area: rod; display: flex; justify-content: center; gap: 12px; }
+#escolha .rodape button { min-height: clamp(32px, 9vh, 54px); padding: 0 clamp(16px, 4vh, 30px); border-radius: 12px; font-weight: 800; font-size: clamp(12px, 3vh, 18px); }
+#escolha .rodape .sec { border: 2px solid #6a6496; background: linear-gradient(#2c2a52, #1b1a36); }
+#escolha .rodape .lutar { min-width: clamp(120px, 22vh, 200px); border: 2px solid #ffe9a0; background: linear-gradient(#ffe07a, #f0b030 50%, #c97a12); color: #2a1406; font-size: clamp(14px, 3.8vh, 24px); text-transform: uppercase; box-shadow: 0 4px 0 #7a3a08, 0 0 18px rgba(255, 190, 60, 0.45); }
+#escolha .rodape .lutar:not(:disabled):active { transform: translateY(3px); box-shadow: 0 1px 0 #7a3a08; }
+#escolha .rodape .lutar:disabled { opacity: 0.4; cursor: default; box-shadow: none; }
+
+/* janela em pé (navegador estreito): painéis lado a lado em cima da grade */
+@media (max-aspect-ratio: 1/1) {
+  #escolha { grid-template-columns: 1fr 1fr; grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: 'cab cab' 'j1 j2' 'area area' 'rod rod'; }
+  #escolha .lado { grid-row: auto; flex-direction: row; flex-wrap: wrap; padding: 6px; }
+  #escolha .lado .foto { width: 22vw; }
+  #escolha .lado .conj { display: none; }
+}

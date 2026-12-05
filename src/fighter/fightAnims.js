@@ -387,6 +387,28 @@ for (const name of POWER_ANIMS) {
 }
 export const fatalOf = (anim) => `L·Fatal·${anim.slice(2)}`;
 
+// jeitos de se mover das formas completas: somados às poses de guarda e de andar
+//   fera: curvado, garras baixas para a frente; colosso: pesado, braços abertos, base larga;
+//   voo: paira com as pernas soltas; serpente: flutua ereto, braços soltos
+export const STYLES = {
+  fera: { hip: [0, -0.2, 0.12], hr: [0.22, 0, 0], sp: [0.3, 0, 0], hd: [-0.38, 0, 0], aL: [0.25, -0.45, 0.3], aR: [-0.2, -0.5, 0.3], fL: { x: 0.08, z: 0.12 }, fR: { x: -0.1 } },
+  colosso: { hip: [0, -0.1, 0], hr: [0.05, 0, 0], sp: [0.05, 0, 0], hd: [0.05, 0, 0], aL: [0.38, -0.3, 0], aR: [-0.38, -0.35, 0], fL: { x: 0.2 }, fR: { x: -0.2, z: -0.1 } },
+  voo: { hip: [0, 0.06, 0], hr: [-0.06, 0, 0], sp: [-0.1, 0, 0], hd: [0.1, 0, 0], aL: [0.35, -0.15, -0.05], aR: [-0.35, -0.15, -0.05], fL: { y: 0.3, pitch: 0.7, f: 0.7, z: -0.15 }, fR: { y: 0.4, pitch: 0.5, f: 0.7, z: 0.2 } },
+  serpente: { hip: [0, 0.04, 0], hr: [-0.02, 0, 0], sp: [-0.04, 0, 0.04], hd: [0, 0, 0], aL: [0.25, -0.05, 0.05], aR: [-0.25, -0.1, 0.05], fL: { y: 0.18, pitch: 0.5, f: 0.6 }, fR: { y: 0.24, pitch: 0.6, f: 0.6 } },
+};
+function styled(key, st) {
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const r = { ...key, hip: add(key.hip, st.hip), hr: add(key.hr, st.hr), sp: add(key.sp, st.sp), hd: add(key.hd, st.hd) };
+  for (const [k, d] of [['aL', st.aL], ['aR', st.aR]]) if (key[k].s !== 'r') r[k] = { ...key[k], t: add(key[k].t, d) };
+  for (const k of ['fL', 'fR']) {
+    const f = { ...key[k] };
+    for (const [n, v] of Object.entries(st[k] ?? {})) f[n] = n === 'f' ? Math.max(f[n], v) : f[n] + v;
+    r[k] = f;
+  }
+  return r;
+}
+export const styledClip = (name, style) => (style && STYLES[style] ? `${name}·${style}` : name);
+
 // nomes para o painel de teste
 export const FIGHT_ANIM_LIST = Object.keys(ANIMS).filter((n) => !n.startsWith('L·Fatal·'));
 
@@ -562,8 +584,9 @@ function applyPose(R, a, b, w, time) {
   }
 }
 
-function bake(name, def, R) {
-  const keys = resolveKeys(def.keys);
+function bake(name, def, R, style = null) {
+  let keys = resolveKeys(def.keys);
+  if (style) keys = keys.map((k) => styled(k, STYLES[style]));
   const dur = keys[keys.length - 1].t;
   const fps = dur <= 1.3 ? 60 : 30;
   const n = Math.max(2, Math.round(dur * fps) + 1);
@@ -600,6 +623,7 @@ export function fightClips(gltf) {
   if (cache.has(gltf)) return cache.get(gltf);
   const R = makeRig(gltf);
   const out = Object.entries(ANIMS).map(([name, def]) => bake(name, def, R));
+  for (const st of Object.keys(STYLES)) for (const name of ['L·Guarda', 'L·Andar']) out.push(bake(styledClip(name, st), ANIMS[name], R, st));
   cache.set(gltf, out);
   return out;
 }

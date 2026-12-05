@@ -49,6 +49,7 @@ const REGIONS = {
   colete: [[0.88, 0.75, 0.5]],
   calca: [[0.04, 0.07, 0.1]],
   botas: [[0.09, 0.05, 0.04]],
+  olhos: [[0.45, 0.18, 0.03]],
 };
 export const COLOR_OPTIONS = {
   pele: ['#c98a5a', '#f0c49a', '#e0a878', '#a66a42', '#6e4228'],
@@ -57,7 +58,7 @@ export const COLOR_OPTIONS = {
   calca: ['#1a2633', '#2a2a2e', '#5a4632', '#e6e0d0', '#3a1a1a'],
 };
 // cor do arquivo usada como referência de cada região (a mais clara do grupo)
-const REF = { pele: [0.7, 0.33, 0.16], cabelo: [0.03, 0.02, 0.04], camisa: [0.09, 0.37, 0.32], colete: [0.88, 0.75, 0.5], calca: [0.04, 0.07, 0.1], botas: [0.09, 0.05, 0.04] };
+const REF = { pele: [0.7, 0.33, 0.16], cabelo: [0.03, 0.02, 0.04], camisa: [0.09, 0.37, 0.32], colete: [0.88, 0.75, 0.5], calca: [0.04, 0.07, 0.1], botas: [0.09, 0.05, 0.04], olhos: [0.45, 0.18, 0.03] };
 
 let loading = null;
 export function loadBase() {
@@ -67,7 +68,7 @@ export function loadBase() {
 
 const near = (a, b) => Math.abs(a[0] - b[0]) < 0.012 && Math.abs(a[1] - b[1]) < 0.012 && Math.abs(a[2] - b[2]) < 0.012;
 // regiões que só valem em certos segmentos (o preto do cabelo também aparece nas solas)
-const REGION_SEGMENTS = { cabelo: ['cabeca'] };
+const REGION_SEGMENTS = { cabelo: ['cabeca'], olhos: ['cabeca'] };
 function regionOf(c, seg) {
   for (const [name, list] of Object.entries(REGIONS)) {
     if (REGION_SEGMENTS[name] && !REGION_SEGMENTS[name].includes(seg)) continue;
@@ -77,9 +78,15 @@ function regionOf(c, seg) {
 }
 // recolore as cores de vértice das regiões pedidas ({ pele: '#hex', ... })
 function recolor(mesh, colors, seg) {
-  const col = mesh.geometry.attributes.color;
-  if (!col || !Object.keys(colors).length) return;
-  const g = mesh.geometry.clone();
+  const src = mesh.userData.geoFile ?? mesh.geometry;
+  mesh.userData.geoFile = src;
+  const col = src.attributes.color;
+  if (!col || !Object.keys(colors).length) {
+    if (mesh.geometry !== src) mesh.geometry.dispose();
+    mesh.geometry = src;
+    return;
+  }
+  const g = src.clone();
   const c = g.attributes.color;
   const target = {};
   for (const [k, hex] of Object.entries(colors)) target[k] = new THREE.Color(hex); // já em linear
@@ -96,6 +103,7 @@ function recolor(mesh, colors, seg) {
     c.setXYZ(i, Math.min(1, t.r * lum), Math.min(1, t.g * lum), Math.min(1, t.b * lum));
   }
   c.needsUpdate = true;
+  if (mesh.geometry !== src) mesh.geometry.dispose();
   mesh.geometry = g;
 }
 
@@ -226,6 +234,11 @@ export async function createFighter({ build = 'viajante', colors = {}, scale = 0
     duration: (name) => clips.get(name)?.duration ?? 0,
     get current() {
       return current;
+    },
+    colors: { ...colors },
+    // pinta o corpo de novo a partir das cores do arquivo (customização + cores da forma)
+    paint(next) {
+      for (const [id, m] of Object.entries(segments)) recolor(m, next ?? {}, id);
     },
     mixer,
     play,

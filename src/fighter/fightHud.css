@@ -1,0 +1,113 @@
+/* HUD da luta: tudo em unidades --u (1% da altura, limitado pela largura) para caber no celular deitado */
+#luta-hud {
+  --u: min(1vh, 0.42vw);
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  color: #fff;
+  font-family: 'Inter', system-ui, sans-serif;
+  font-weight: 800;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#luta-hud[hidden] { display: none; }
+#luta-hud img { display: block; pointer-events: none; -webkit-user-drag: none; }
+#luta-hud .contorno, #luta-hud .aba, #luta-hud .pct, #luta-hud .txt, #luta-hud .rot, #luta-hud .acao span, #luta-hud .nivel span {
+  text-shadow: 0 0 2px #000, 0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000, 0 -1px 0 #000;
+}
+
+/* ---- jogadores (topo) */
+#luta-hud .jog { position: absolute; top: calc(var(--u) * 1.2); width: calc(var(--u) * 90); height: calc(var(--u) * 24); }
+#luta-hud .j1 { left: calc(var(--u) * 1.2); }
+#luta-hud .j2 { right: calc(var(--u) * 1.2); }
+#luta-hud .retrato { position: absolute; top: 0; width: calc(var(--u) * 20); height: calc(var(--u) * 20); }
+#luta-hud .j1 .retrato { left: 0; }
+#luta-hud .j2 .retrato { right: 0; }
+#luta-hud .retrato canvas { position: absolute; inset: 11%; width: 78%; height: 78%; background: radial-gradient(#3a4a7a, #141a30); }
+#luta-hud .retrato .moldura { position: absolute; inset: 0; width: 100%; height: 100%; }
+#luta-hud .j2 .retrato .moldura { transform: scaleX(-1); }
+
+#luta-hud .vida { position: absolute; top: calc(var(--u) * 1); width: calc(var(--u) * 68); height: calc(var(--u) * 15); }
+#luta-hud .j1 .vida { left: calc(var(--u) * 19.5); }
+#luta-hud .j2 .vida { right: calc(var(--u) * 19.5); }
+#luta-hud .vida .quadro { position: absolute; inset: 0; width: 100%; height: 100%; }
+#luta-hud .j2 .vida .quadro { transform: scaleX(-1); }
+#luta-hud .aba { position: absolute; top: 2%; height: 26%; width: 30%; display: grid; place-items: center; font-size: calc(var(--u) * 2.3); letter-spacing: 0.04em; text-transform: uppercase; }
+#luta-hud .j1 .aba { left: 7%; }
+#luta-hud .j2 .aba { right: 7%; }
+#luta-hud .vida .trilho { position: absolute; top: 31%; height: 28%; left: 5%; right: 3%; display: flex; overflow: hidden; border-radius: 2px; }
+#luta-hud .j2 .vida .trilho { left: 3%; right: 5%; justify-content: flex-end; }
+#luta-hud .vida .cheio { display: block; height: 100%; width: 100%; background: linear-gradient(#c4ff6a, #4fd62a 45%, #24921a); box-shadow: inset 0 -2px 0 rgba(0, 0, 0, 0.25); transition: width 0.25s; }
+#luta-hud .vida .pct { position: absolute; top: 50%; transform: translateY(-50%); font-size: calc(var(--u) * 2.6); }
+#luta-hud .j1 .vida .pct { right: 3%; }
+#luta-hud .j2 .vida .pct { left: 3%; }
+#luta-hud .trilho2 { position: absolute; top: 64%; height: 17%; width: 66%; overflow: hidden; }
+#luta-hud .j1 .trilho2 { left: 7%; }
+#luta-hud .j2 .trilho2 { right: 7%; transform: scaleX(-1); }
+#luta-hud .trilho2 i { display: block; height: 100%; width: 100%; background: repeating-linear-gradient(90deg, transparent 0 11.5%, rgba(0, 0, 0, 0.55) 11.5% 12.5%), linear-gradient(90deg, #ff7a1e, #ffd23a 40%, #3ac8ff 70%, #2a6aff); }
+#luta-hud .nivel { position: absolute; top: calc(var(--u) * 16); width: calc(var(--u) * 46); height: calc(var(--u) * 7.2); }
+#luta-hud .j1 .nivel { left: calc(var(--u) * 21); }
+#luta-hud .j2 .nivel { right: calc(var(--u) * 21); }
+#luta-hud .nivel img { position: absolute; inset: 0; width: 100%; height: 100%; }
+#luta-hud .nivel span { position: absolute; inset: 0; display: flex; align-items: center; gap: 0.8em; padding: 0 9%; font-size: calc(var(--u) * 2.2); white-space: nowrap; overflow: hidden; }
+#luta-hud .j2 .nivel span { flex-direction: row-reverse; }
+#luta-hud .nivel em { font-style: normal; font-weight: 700; }
+
+/* ---- centro: título e emblema */
+#luta-hud .centro { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: calc(var(--u) * 32); display: flex; flex-direction: column; align-items: center; }
+#luta-hud .logo { font-family: 'Cinzel', serif; font-weight: 900; text-align: center; line-height: 0.82; font-size: calc(var(--u) * 5.2); text-transform: uppercase; color: #ffd75a; background: linear-gradient(#fff3b0, #ffc93a 45%, #d97a12); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 2px 0 #5a2a08) drop-shadow(0 0 3px #000); padding-top: calc(var(--u) * 0.8); }
+#luta-hud .emblema { position: relative; width: calc(var(--u) * 26); margin-top: calc(var(--u) * -0.6); }
+#luta-hud .emblema img { width: 100%; }
+#luta-hud .emblema span { position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%); font-size: calc(var(--u) * 6); line-height: 1; color: #fff; text-shadow: 0 0 6px #9fd0ff, 0 2px 0 #000; }
+
+/* ---- placas da esquerda: fruta e estilo de luta */
+#luta-hud .placas { position: absolute; left: calc(var(--u) * 1.5); top: calc(var(--u) * 24); display: flex; flex-direction: column; gap: calc(var(--u) * 13); }
+#luta-hud .placa { position: relative; width: calc(var(--u) * 40); height: calc(var(--u) * 7.6); }
+#luta-hud .placa .fundo { position: absolute; inset: 0 0 0 calc(var(--u) * 3); width: calc(100% - var(--u) * 3); height: 100%; }
+#luta-hud .placa .med { position: absolute; left: calc(var(--u) * -0.5); top: 50%; transform: translateY(-50%); width: calc(var(--u) * 10); height: calc(var(--u) * 10); }
+#luta-hud .placa .med img { position: absolute; }
+#luta-hud .placa .aro { inset: 0; width: 100%; height: 100%; }
+#luta-hud .placa .ico { inset: 12%; width: 76%; height: 76%; border-radius: 50%; }
+#luta-hud .placa .txt { position: absolute; left: calc(var(--u) * 11); right: calc(var(--u) * 3); top: 0; bottom: 0; display: flex; flex-direction: column; justify-content: center; font-size: calc(var(--u) * 2.15); line-height: 1.25; white-space: nowrap; }
+#luta-hud .placa b { color: #ffd75a; }
+#luta-hud .placa em { font-style: normal; }
+
+/* ---- barras de energia (embaixo) */
+#luta-hud .energias { position: absolute; bottom: calc(var(--u) * 1); left: calc(var(--u) * 36); display: flex; align-items: flex-end; gap: calc(var(--u) * 2); }
+#luta-hud .energia { position: relative; width: calc(var(--u) * 46); }
+#luta-hud .energia > img { width: 100%; }
+#luta-hud .energia .rot { position: absolute; font-size: calc(var(--u) * 2.3); text-transform: uppercase; white-space: nowrap; line-height: 1; }
+#luta-hud .energia .rot small { display: block; font-size: 0.75em; text-transform: none; }
+#luta-hud .energia .trilho { position: absolute; overflow: hidden; border-radius: 3px; }
+#luta-hud .energia .trilho i { display: block; height: 100%; background: repeating-linear-gradient(90deg, transparent 0 15%, rgba(0, 0, 0, 0.6) 15% 16.5%); }
+#luta-hud .energia .pct { position: absolute; right: 3%; font-size: calc(var(--u) * 2.6); }
+#luta-hud .furia .rot { left: 26%; top: 24%; }
+#luta-hud .furia .trilho { left: 24%; right: 4%; top: 57%; height: 27%; }
+#luta-hud .furia .trilho i { background-color: #b45cff; background-image: repeating-linear-gradient(90deg, transparent 0 15%, rgba(0, 0, 0, 0.6) 15% 16.5%), linear-gradient(#e8b8ff, #a24af0 55%, #6a1ab0); }
+#luta-hud .furia .pct { top: 58%; right: 8%; }
+#luta-hud .poder .rot { left: 24%; top: 6%; }
+#luta-hud .poder .trilho { left: 22%; right: 4%; top: 49%; height: 33%; }
+#luta-hud .poder .trilho i { background-image: repeating-linear-gradient(90deg, transparent 0 15%, rgba(0, 0, 0, 0.6) 15% 16.5%), linear-gradient(#fff3a0, #ffc21a 55%, #e07a0a); }
+#luta-hud .poder .pct { top: 50%; right: 8%; }
+
+/* ---- analógico */
+#luta-hud .analogico { position: absolute; left: calc(var(--u) * 3); bottom: calc(var(--u) * 3); width: calc(var(--u) * 30); height: calc(var(--u) * 30); pointer-events: auto; touch-action: none; }
+#luta-hud .analogico .base { width: 100%; height: 100%; opacity: 0.92; }
+#luta-hud .analogico .pino { position: absolute; left: 50%; top: 50%; width: 40%; transform: translate(-50%, -50%); }
+
+/* ---- botões de ação (posição pelo centro, a partir do canto inferior direito) */
+#luta-hud .acoes { position: absolute; right: 0; bottom: 0; }
+#luta-hud .acao { font: inherit; color: #fff; position: absolute; padding: 0; border: 0; background: none; cursor: pointer; pointer-events: auto; touch-action: none; width: calc(var(--d) * var(--u)); height: calc(var(--d) * var(--u)); right: calc((var(--x) - var(--d) / 2) * var(--u)); bottom: calc((var(--y) - var(--d) / 2) * var(--u)); border-radius: 50%; -webkit-tap-highlight-color: transparent; transition: transform 0.06s; }
+#luta-hud .acao img { width: 100%; height: 100%; }
+#luta-hud .acao.apertado { transform: scale(0.9); filter: brightness(1.3); }
+#luta-hud .acao span { -webkit-text-stroke: calc(var(--u) * 0.55) #0a0812; paint-order: stroke fill; position: absolute; left: 50%; bottom: 9%; transform: translateX(-50%); font-size: calc(var(--u) * 2.5); font-weight: 900; text-transform: uppercase; white-space: nowrap; line-height: 1; text-align: center; }
+#luta-hud .acao span small { display: block; font-size: 0.8em; text-transform: none; }
+#luta-hud .defesa { --x: 29; --y: 52; --d: 14.5; }
+#luta-hud .transformar { --x: 12.5; --y: 52; --d: 16; }
+#luta-hud .dash { --x: 43.5; --y: 35.5; --d: 14; }
+#luta-hud .especial { --x: 27.5; --y: 35.5; --d: 15.5; }
+#luta-hud .forte { --x: 11; --y: 35.5; --d: 16; }
+#luta-hud .ataque { --x: 36; --y: 17; --d: 18.5; }
+#luta-hud .golpe { --x: 13.5; --y: 15.5; --d: 23.5; }
+#luta-hud .golpe span { font-size: calc(var(--u) * 3.3); bottom: 12%; color: #fff4d0; white-space: normal; width: 90%; }

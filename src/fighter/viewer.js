@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { createFighter, FIGHT_CLIPS, BUILDS, COLOR_OPTIONS } from './voxelBody.js';
 import { createFruitUi } from './fruitSelect.js';
+import { createFightHud } from './fightHud.js';
 
 const canvas = document.getElementById('cena');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -115,7 +116,8 @@ function place() {
     } else f.root.position.set(0, 0, 0);
   });
   sheet.forEach((c) => (c.root.visible = mode === 'folha'));
-  fruitUi.setHudVisible(mode === 'luta');
+  fightHud.setVisible(mode === 'luta');
+  portraitAt = performance.now() + 500;
   lineup.forEach((c) => (c.root.visible = mode === 'fisicos'));
 }
 
@@ -142,6 +144,8 @@ async function build() {
       scene.add(f.root);
       f.play(clipName);
     }
+    // golpe de uma vez só: ao terminar, volta para a guarda
+    for (const f of fighters) f.mixer.addEventListener('finished', () => f.play(walking ? 'Andar' : clipName));
     place();
     ready.done = true;
     refreshUi();
@@ -159,8 +163,42 @@ function playAll(name) {
 // ---------------------------------------------------------------- interface
 const ui = document.getElementById('painel');
 document.getElementById('recolher').addEventListener('click', () => ui.classList.toggle('fechado'));
-if (window.innerWidth < 1000) ui.classList.add('fechado'); // no celular o painel começa recolhido
-const fruitUi = createFruitUi();
+ui.classList.add('fechado'); // o painel de teste começa recolhido (botão Painel abre)
+// HUD da luta: os botões tocam golpes no Jogador 1 (sem dano real; a vida do J2 só reage)
+const ACTIONS = {
+  ataque: ['Jab', 'Direto', 'Gancho'], forte: ['Talão rasante', 'Meia-lua de areia'], especial: ['Pistão cruzado'],
+  dash: ['Esquiva · Frente'], defesa: ['Esquiva · Trás'], transformar: ['Forma Híbrida'], golpe: ['Martelo de pistão'],
+};
+const DAMAGE = { ataque: 0.03, forte: 0.05, especial: 0.08, golpe: 0.15 };
+const combo = {};
+let hp2 = 1;
+let move = 0;
+let walking = false;
+const fightHud = createFightHud({
+  onAction(id) {
+    const f = fighters[0];
+    if (!f || mode !== 'luta') return;
+    const list = ACTIONS[id];
+    combo[id] = ((combo[id] ?? -1) + 1) % list.length;
+    f.play(list[combo[id]], { loop: false, fade: 0.08 });
+    walking = false;
+    if (id === 'transformar') {
+      fightHud.setForm('Híbrida');
+      setTimeout(() => fightHud.setForm('Humana'), 1500);
+    }
+    if (DAMAGE[id]) {
+      hp2 -= DAMAGE[id];
+      if (hp2 <= 0) hp2 = 1;
+      fightHud.setHealth(1, hp2);
+    }
+  },
+  onMove(x) {
+    move = Math.abs(x) > 0.2 ? x : 0;
+  },
+});
+fightHud.setStyles(['Guerreiro Absoluto', 'Pernas Tempestuosas']);
+const fruitUi = createFruitUi({ onChange: (p) => fightHud.setFruits(p) });
+fightHud.setFruits(fruitUi.picks);
 document.getElementById('trocarFruta').addEventListener('click', () => fruitUi.open());
 if (!fruitUi.picks[0] || !fruitUi.picks[1]) fruitUi.open();
 const chips = (list, attr, label, cur) => `<div class="row"><span>${label}</span>${list.map(([v, txt]) => `<button class="chip ${cur === v ? 'on' : ''}" data-${attr}="${v}">${txt}</button>`).join('')}</div>`;
@@ -238,16 +276,64 @@ function frame() {
   } else if (mode === 'luta') {
     camera.position.set(0, 1.55, 8.6);
     camera.lookAt(0, 1.05, 0);
+    walk(dt);
   } else {
     const f = fighters[selected];
     if (f) f.root.rotation.y += dt * spin;
     camera.position.set(0, 1.5, 6.2);
     camera.lookAt(0, 1.12, 0);
   }
+  if (mode === 'luta' && portraitAt && performance.now() > portraitAt && fighters.length === 2) {
+    portraitAt = 0;
+    portraits();
+  }
   renderer.render(scene, camera);
-requestAnimationFrame(frame);
+  requestAnimationFrame(frame);
+}
+
+// analógico: anda com o Jogador 1 para frente e para trás
+function walk(dt) {
+  const f = fighters[0];
+  const other = fighters[1];
+  if (!f || !other) return;
+  if (move && !walking) {
+    walking = true;
+    f.play('Andar');
+  } else if (!move && walking) {
+    walking = false;
+    f.play(clipName);
+  }
+  if (move) f.root.position.x = Math.min(other.root.position.x - 0.9, Math.max(-3.4, f.root.position.x + move * dt * 1.7));
+}
+
+// retratos da HUD: o rosto de cada lutador renderizado num canto do quadro e copiado para a moldura
+const pcam = new THREE.PerspectiveCamera(30, 1, 0.1, 30);
+const tmpV = new THREE.Vector3();
+let portraitAt = 0;
+function portraits() {
+  const S = 160;
+  const pr = renderer.getPixelRatio();
+  fighters.forEach((f, i) => {
+    const other = fighters[1 - i];
+    other.root.visible = false;
+    f.root.updateMatrixWorld(true);
+    f.bones.cabeca.getWorldPosition(tmpV);
+    tmpV.y += 0.32;
+    const yaw = f.root.rotation.y + (i === 0 ? -0.35 : 0.35);
+    pcam.position.set(tmpV.x + Math.sin(yaw) * 1.9, tmpV.y + 0.05, tmpV.z + Math.cos(yaw) * 1.9);
+    pcam.lookAt(tmpV);
+    renderer.setViewport(0, 0, S, S);
+    renderer.setScissor(0, 0, S, S);
+    renderer.setScissorTest(true);
+    renderer.render(scene, pcam);
+    const c = renderer.domElement;
+    fightHud.setPortrait(i, c, 0, c.height - S * pr, S * pr, S * pr);
+    other.root.visible = true;
+  });
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
 }
 requestAnimationFrame(frame);
 
 // ganchos para teste automático
-window.__corpo = { get fighters() { return fighters; }, get sheet() { return sheet; }, get lineup() { return lineup; }, ready, loop, camera, playAll, fruitUi, setMode: (m) => { mode = m; place(); refreshUi(); }, setSpin: (v) => (spin = v) };
+window.__corpo = { get fighters() { return fighters; }, get sheet() { return sheet; }, get lineup() { return lineup; }, ready, loop, camera, playAll, fruitUi, fightHud, setMode: (m) => { mode = m; place(); refreshUi(); }, setSpin: (v) => (spin = v) };

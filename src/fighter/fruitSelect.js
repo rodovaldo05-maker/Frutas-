@@ -1,5 +1,5 @@
-// Tela de escolha de fruta do jogo de luta + barra de vida com o ícone da fruta de cada jogador.
-// Só aparência por enquanto: a escolha fica salva no aparelho e aparece no topo da luta.
+// Tela de escolha de fruta do jogo de luta. A escolha fica salva no aparelho; a HUD da luta
+// (fightHud.js) mostra a fruta de cada jogador.
 
 import { FRUITS, fruitById } from './fruits.js';
 
@@ -23,21 +23,6 @@ const save = (picks) => {
 export function createFruitUi({ onChange } = {}) {
   const picks = load();
   let turn = picks[0] ? (picks[1] ? 0 : 1) : 0;
-
-  // ------------------------------------------------------------ barra de vida (topo da luta)
-  const hud = document.createElement('div');
-  hud.id = 'hud';
-  document.body.appendChild(hud);
-  const side = (i) => {
-    const f = fruitById(picks[i]);
-    return `<div class="lado j${i + 1}">
-      <div class="emblema" style="--cor:${f?.cor ?? '#555'}">${f ? `<img src="${f.icone}" alt="">` : '?'}</div>
-      <div class="info"><div class="nome">Jogador ${i + 1} · <b>${f?.nome ?? 'sem fruta'}</b></div><div class="vida"><i></i></div></div>
-    </div>`;
-  };
-  const drawHud = () => {
-    hud.innerHTML = `${side(0)}<div class="tempo">99</div>${side(1)}`;
-  };
 
   // ------------------------------------------------------------ tela de escolha
   const sel = document.createElement('div');
@@ -79,7 +64,6 @@ export function createFruitUi({ onChange } = {}) {
     } else if (d.acao === 'lutar' && picks[0] && picks[1]) return close();
     save(picks);
     drawSel();
-    drawHud();
     onChange?.(picks.slice());
   });
 
@@ -90,11 +74,9 @@ export function createFruitUi({ onChange } = {}) {
   }
   function close() {
     sel.hidden = true;
-    drawHud();
     onChange?.(picks.slice());
   }
 
-  drawHud();
   return {
     picks,
     open,
@@ -102,14 +84,11 @@ export function createFruitUi({ onChange } = {}) {
     get isOpen() {
       return !sel.hidden;
     },
-    setHudVisible(v) {
-      hud.hidden = !v;
-    },
     choose(i, id) {
       picks[i] = id;
       save(picks);
       drawSel();
-      drawHud();
+      onChange?.(picks.slice());
     },
   };
 }

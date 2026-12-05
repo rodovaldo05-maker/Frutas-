@@ -1,19 +1,25 @@
 // Combate do jogo de luta: vida, Fúria, Poder, recargas, golpes corpo a corpo, poderes das frutas
 // (fruitPowers.js), defesa, esquiva, transformação, oponente controlado pelo jogo e rounds.
 //   Poder: enche sozinho e acertando; Especial gasta 25, Golpe Fatal gasta 100.
-//   Fúria: enche batendo e apanhando; cheia libera a transformação (10 s, dano +30%).
+//   Fúria: enche batendo e apanhando. 50% libera a forma Híbrida (frutas que têm uma; dano +15%,
+//   a Fúria vai baixando e ainda enche lutando); 100% libera a Completa (10 s, dano +30%), também
+//   direto da Híbrida. Fúria zerada: volta à forma Humana.
 // Animações: fightAnims.js (o momento de cada golpe/poder sair vem do `release` do clipe).
 // Acabamento: pausa no impacto, lutador piscando, rastro no punho/pé, poeira, câmera no Fatal.
 
 import * as THREE from 'three';
 import { fruitById } from './fruits.js';
 import { kitOf, runPower, animOf } from './fruitPowers.js';
-import { ANIMS, WALK, fatalOf } from './fightAnims.js';
+import { ANIMS, WALK, fatalOf, styledClip } from './fightAnims.js';
+import { createStages, hasHybrid } from './formStages.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const ARENA = 5;
 const COST_ESPECIAL = 0.25;
-const FORM_TIME = 10;
+const FORM_TIME = 10; // Completa: 100% → 0 em 10 s
+const HYBRID_TIME = 14; // Híbrida: baixa 1/14 por segundo
+const FORM_DMG = [1, 1.15, 1.3];
+const FORM_ESC = [1, 1.12, 1.25];
 const COOLDOWN = { ataque: 0, forte: 0.55, especial: 1.8, dash: 0.8, defesa: 1.4, transformar: 0, golpe: 0 };
 // golpes: clipe, dano, empurrão, trava (tempo sem agir), osso do rastro
 const COMBO = [
@@ -30,7 +36,7 @@ const rel = (clip) => ANIMS[clip]?.release ?? 0.2;
 export function createFightCore({ fx, hud, project }) {
   const sides = [0, 1].map((i) => ({
     i, f: null, fruit: null, kit: null, hp: 1, poder: 0.5, furia: 0, form: 0, busy: 0, stun: 0, block: 0, invuln: 0,
-    cd: {}, combo: 0, kick: 0, move: 0, walking: 0, tweens: [], armor: 0, ko: false, face: i === 0 ? 1 : -1, anim: null,
+    cd: {}, combo: 0, kick: 0, move: 0, walking: 0, tweens: [], armor: 0, ko: false, face: i === 0 ? 1 : -1, anim: null, body: null,
   }));
   let ai = 'lutador';
   let aiThink = 1.5;
@@ -52,10 +58,41 @@ export function createFightCore({ fx, hud, project }) {
     s.anim = name;
     return s.f.play(name, { loop, fade, speed });
   }
+  // estágios do corpo (roupa da fruta, híbrida, completa): refeito ao trocar fruta/lutador
+  function bodyOf(s) {
+    if (!s.f || !s.fruit) return null;
+    if (s.body && (s.body.fruitId !== s.fruit.id || s.body.fighter !== s.f)) {
+      s.body.dispose();
+      s.body = null;
+    }
+    s.body ??= createStages(s.f, s.fruit.id);
+    return s.body;
+  }
+  // próximo estágio que a Fúria libera (0 = nenhum)
+  function nextStage(s) {
+    if (!s.fruit || s.form >= 2) return 0;
+    if (s.furia >= 1) return 2;
+    if (s.form === 0 && s.furia >= 0.5 && hasHybrid(s.fruit.id)) return 1;
+    return 0;
+  }
+  const formName = (s, st) => (st === 2 ? s.kit.forma.nome : st === 1 ? s.body?.nome(1) ?? 'Híbrida' : 'Humana');
+  // jeito de se mover da forma (fera, colosso, voo, serpente) só vale transformado
+  const styleOf = (s) => (s.form > 0 ? s.body?.style ?? null : null);
+  const guardClip = (s) => (styleOf(s) ? styledClip('L·Guarda', styleOf(s)) : 'L·Guarda');
+  // voo e serpente deslizam na guarda; fera e colosso andam
+  const walkClip = (s) => {
+    const st = styleOf(s);
+    if (!st) return 'L·Andar';
+    return st === 'voo' || st === 'serpente' ? styledClip('L·Guarda', st) : styledClip('L·Andar', st);
+  };
   function guard(s) {
     if (s.ko) return;
     s.walking = 0;
-    play(s, 'L·Guarda', { loop: true, fade: 0.16 });
+    play(s, guardClip(s), { loop: true, fade: 0.16 });
+  }
+  function formOff(s) {
+    s.form = 0;
+    bodyOf(s)?.set(0);
   }
 
   // ---------------------------------------------------------------- movimento interpolado
@@ -75,7 +112,7 @@ export function createFightCore({ fx, hud, project }) {
       popup('Esquivou!', at, 'info');
       return;
     }
-    let dmg = amount * (att.form > 0 ? 1.3 : 1) * (att.i === 1 && ai === 'lutador' ? 0.9 : 1);
+    let dmg = amount * FORM_DMG[att.form]  * (att.i === 1 && ai === 'lutador' ? 0.9 : 1);
     const away = -dirOf(def);
     if (def.block > 0) {
       dmg *= 0.2;
@@ -91,8 +128,9 @@ export function createFightCore({ fx, hud, project }) {
       if (heavy) fx.shake(0.06 + Math.min(0.12, dmg), 0.16);
     }
     def.hp = Math.max(0, def.hp - dmg);
-    att.furia = Math.min(1, att.furia + dmg * 2.6);
-    def.furia = Math.min(1, def.furia + dmg * 3.4);
+    // na Completa a Fúria só baixa (é o tempo da forma)
+    if (att.form < 2) att.furia = Math.min(1, att.furia + dmg * 2.6);
+    if (def.form < 2) def.furia = Math.min(1, def.furia + dmg * 3.4);
     att.poder = Math.min(1, att.poder + dmg * 1.3);
     popup(`${Math.max(1, Math.round(dmg * 1000))}`, at, dmg > 0.09 ? 'forte' : 'dano');
     hud.setHealth(def.i, def.hp);
@@ -158,6 +196,7 @@ export function createFightCore({ fx, hud, project }) {
       s.f.root.position.set(i === 0 ? -1.3 : 1.3, 0, 0);
       faceApply(s);
       s.f.mixer.timeScale = 1;
+      formOff(s);
       guard(s);
       hud.setHealth(i, 1);
       hud.setForm('Humana', i);
@@ -178,7 +217,7 @@ export function createFightCore({ fx, hud, project }) {
     const foe = foeOf(s);
     const k = s.kit;
     return {
-      fx, cor: s.fruit.cor, acento: k.acento ?? '#ffffff', fxId: k.fx, esc: s.form > 0 ? 1.25 : 1, dir: dirOf(s),
+      fx, cor: s.fruit.cor, acento: k.acento ?? '#ffffff', fxId: k.fx, esc: FORM_ESC[s.form], dir: dirOf(s),
       user: s.f, foe: foe.f,
       hand: () => hand(s), chest: () => chest(foe),
       hit: (amount, o) => damage(s, foe, amount, o),
@@ -224,7 +263,7 @@ export function createFightCore({ fx, hud, project }) {
       }
       const at = chest(foe).add(V(-dir * 0.3, kick ? 0.05 : 0.25, 0.15));
       try {
-        fx.lib.basicContact({ point: at, dir: V(dir, 0, 0), fruit: fxFruit(s), form: s.form > 0 ? 'hibrida' : 'humana', strike: kick ? 2 : s.combo % 3 });
+        fx.lib.basicContact({ point: at, dir: V(dir, 0, 0), fruit: fxFruit(s), form: s.form === 2 ? 'completa' : s.form === 1 ? 'hibrida' : 'humana', strike: kick ? 2 : s.combo % 3 });
       } catch {
         fx.lib.impact(at, s.fruit.cor, 0.5, 0.3);
       }
@@ -265,8 +304,9 @@ export function createFightCore({ fx, hud, project }) {
       fx.shield(s.f, s.fruit.cor, 0.9);
       slide(s, s.f.root.position.x - dir * 0.3, 0.2);
     } else if (id === 'transformar') {
-      if (s.form > 0 || s.furia < 1) return false;
-      s.form = FORM_TIME;
+      const next = nextStage(s);
+      if (!next) return false;
+      s.form = next;
       s.busy = 0.9;
       s.armor = 1;
       const burst = rel('L·Transformar');
@@ -283,14 +323,16 @@ export function createFightCore({ fx, hud, project }) {
         }
         fx.myth(s.kit.fx, 'transform', chest(s), V(dir, 0, 0));
         fx.setAura(s.f, s.fruit.cor, true, s.kit.acento);
+        bodyOf(s)?.set(next);
+        fx.flashFighter(s.f, s.fruit.cor, 0.35);
         fx.screenFlash(s.fruit.cor, 0.35);
         fx.groundRing(g, s.fruit.cor, 2.8, 0.6);
         fx.dust(g, 8, 1.3);
         fx.impactBurst(chest(s), V(0, 1, 0), s.fruit.cor, 1.4);
         fx.shake(0.12, 0.25);
       });
-      hud.setForm(s.kit.forma.nome, s.i);
-      hud.skill(s.i, `Forma: ${s.kit.forma.nome}`);
+      hud.setForm(formName(s, next), s.i);
+      hud.skill(s.i, `Forma: ${formName(s, next)}`);
     } else if (id === 'especial') {
       if (s.poder < COST_ESPECIAL) return false;
       s.poder -= COST_ESPECIAL;
@@ -348,7 +390,8 @@ export function createFightCore({ fx, hud, project }) {
     const toward = dirOf(s);
     const r = Math.random();
     if (s.poder >= 1 && r < 0.5) return act(s, 'golpe');
-    if (s.furia >= 1 && s.form <= 0) return act(s, 'transformar');
+    const nx = nextStage(s);
+    if (nx === 2 || (nx === 1 && r < 0.6)) return act(s, 'transformar');
     if (s.poder >= COST_ESPECIAL + 0.15 && (s.cd.especial ?? 0) <= 0 && r < 0.3) return act(s, 'especial');
     if (dist > 2.1) {
       if (r < 0.2) return act(s, 'dash');
@@ -381,6 +424,7 @@ export function createFightCore({ fx, hud, project }) {
     }
     think(dt);
     for (const s of sides) {
+      s.body?.update(dt);
       for (const k of Object.keys(s.cd)) s.cd[k] = Math.max(0, s.cd[k] - dt);
       const wasBusy = s.busy > 0;
       s.busy = Math.max(0, s.busy - dt);
@@ -397,13 +441,15 @@ export function createFightCore({ fx, hud, project }) {
         }
       }
       if (!round.over) s.poder = Math.min(1, s.poder + dt * 0.045);
-      if (s.form > 0) {
-        s.form -= dt;
-        s.furia = Math.max(0, s.form / FORM_TIME);
-        if (s.form <= 0) {
-          s.furia = 0;
+      if (s.form > 0 && !round.over) {
+        // na Híbrida, Fúria cheia fica esperando a Completa (não escapa enquanto o jogador decide)
+        if (s.form === 2 || s.furia < 1) s.furia = Math.max(0, s.furia - dt / (s.form === 2 ? FORM_TIME : HYBRID_TIME));
+        if (s.furia <= 0) {
           fx.setAura(s.f, null, false);
+          formOff(s);
+          fx.sparks(chest(s), s.fruit.cor, 12, 1, { gravity: -2, life: 0.5, size: 0.04, spread: 1 });
           hud.setForm('Humana', s.i);
+          if (canAct(s)) guard(s);
         }
       }
       // movimento livre (analógico / oponente): passos de guarda com os pés plantados
@@ -413,7 +459,7 @@ export function createFightCore({ fx, hud, project }) {
         const fwd = Math.sign(s.move) === dir ? 1 : -1;
         if (s.walking !== fwd) {
           s.walking = fwd;
-          play(s, 'L·Andar', { loop: true, fade: 0.14 });
+          play(s, walkClip(s), { loop: true, fade: 0.14 });
         }
         if (s.f.current) s.f.current.timeScale = fwd * Math.max(0.35, Math.abs(s.move));
         const foeX = foeOf(s).f.root.position.x;
@@ -464,7 +510,7 @@ export function createFightCore({ fx, hud, project }) {
       dash: { ok: canAct(p), cd: (p.cd.dash ?? 0) / COOLDOWN.dash },
       defesa: { ok: canAct(p), cd: (p.cd.defesa ?? 0) / COOLDOWN.defesa },
       especial: { ok: canAct(p) && p.poder >= COST_ESPECIAL, cd: (p.cd.especial ?? 0) / COOLDOWN.especial },
-      transformar: { ok: canAct(p) && p.furia >= 1 && p.form <= 0, cd: 0, pronto: p.furia >= 1 && p.form <= 0, ativo: p.form > 0 },
+      transformar: { ok: canAct(p) && !!nextStage(p), cd: 0, pronto: !!nextStage(p), ativo: p.form > 0 },
       golpe: { ok: canAct(p) && p.poder >= 1, cd: 0, pronto: p.poder >= 1 },
     });
   }
@@ -472,14 +518,42 @@ export function createFightCore({ fx, hud, project }) {
   return {
     sides,
     setFighters(list) {
-      list.forEach((f, i) => (sides[i].f = f));
+      list.forEach((f, i) => {
+        if (sides[i].f !== f) {
+          sides[i].body?.dispose();
+          sides[i].body = null;
+        }
+        sides[i].f = f;
+      });
       resetRound();
     },
     setFruits(picks) {
       picks.forEach((id, i) => {
-        sides[i].fruit = fruitById(id) ?? fruitById('impacto');
-        sides[i].kit = kitOf(sides[i].fruit.id);
+        const s = sides[i];
+        s.fruit = fruitById(id) ?? fruitById('impacto');
+        s.kit = kitOf(s.fruit.id);
+        // roupa da fruta já na forma humana (o Cavalo Demônio entra de armadura)
+        if (s.body && s.body.fruitId !== s.fruit.id) {
+          s.body.dispose();
+          s.body = null;
+          s.form = 0;
+        }
+        bodyOf(s);
       });
+      hud.setFuryMark?.(hasHybrid(sides[0].fruit.id));
+    },
+    // cores do lutador mudaram (customização): repinta o estágio atual
+    repaint(i) {
+      if (sides[i].body?.fighter === sides[i].f) sides[i].body.repaint();
+    },
+    // saindo da luta: todo mundo volta à forma humana na hora
+    formsOff() {
+      for (const s of sides) {
+        if (!s.form || !s.f) continue;
+        fx.setAura(s.f, null, false);
+        formOff(s);
+        s.body?.update(1);
+      }
     },
     setAi(mode) {
       ai = mode;

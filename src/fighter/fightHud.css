@@ -117,6 +117,8 @@
 #luta-hud .furia .trilho { left: 24%; right: 4%; top: 57%; height: 27%; }
 #luta-hud .furia .trilho i { background-color: #b45cff; background-image: repeating-linear-gradient(90deg, transparent 0 15%, rgba(0, 0, 0, 0.6) 15% 16.5%), linear-gradient(#e8b8ff, #a24af0 55%, #6a1ab0); }
 #luta-hud .furia .pct { top: 58%; right: 8%; }
+/* 50% = forma Híbrida */
+#luta-hud .furia.marca .trilho::after { content: ''; position: absolute; left: 50%; top: 0; bottom: 0; width: max(2px, calc(var(--u) * 0.35)); margin-left: -1px; background: #fff6d8; box-shadow: 0 0 calc(var(--u) * 0.8) #ffe08a; border-radius: 2px; }
 #luta-hud .poder .rot { left: 24%; top: 6%; }
 #luta-hud .poder .trilho { left: 22%; right: 4%; top: 49%; height: 33%; }
 #luta-hud .poder .trilho i { background-image: repeating-linear-gradient(90deg, transparent 0 15%, rgba(0, 0, 0, 0.6) 15% 16.5%), linear-gradient(#fff3a0, #ffc21a 55%, #e07a0a); }

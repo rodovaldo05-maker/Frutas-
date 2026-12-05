@@ -12,6 +12,7 @@
 
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildSteed } from './cavaloForms.js';
 
 const col = (hex, k = 1) => new THREE.Color(hex).multiplyScalar(k);
 const solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.08 });
@@ -22,7 +23,7 @@ const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
 
 // ---------------------------------------------------------------- montador de peças
-class Kit {
+export class Kit {
   constructor(f) {
     this.f = f;
     this.nodes = { ...f.bones };
@@ -70,7 +71,8 @@ class Kit {
         const g = new THREE.BoxGeometry(...b.size);
         _m.compose(new THREE.Vector3(...b.pos), _q.setFromEuler(_e.set(b.r[0], b.r[1], b.r[2], 'YXZ')), new THREE.Vector3(1, 1, 1));
         g.applyMatrix4(_m);
-        const c = b.glow ? col(b.color, b.glow) : col(b.color);
+        // brilho acima de 1 → bloom; atenuado para não estourar em branco
+        const c = b.glow ? col(b.color, 1 + (b.glow - 1) * 0.55) : col(b.color);
         const n = g.attributes.position.count;
         const arr = new Float32Array(n * 3);
         for (let i = 0; i < n; i++) {
@@ -108,7 +110,7 @@ class Kit {
 }
 
 // ---------------------------------------------------------------- peças
-const P = {
+export const P = {
   // cabeça inteira coberta (capacete de fera): cobre o rosto e o cabelo humanos
   head(K, c, o = {}) {
     const w = o.w ?? 1.26;
@@ -365,8 +367,8 @@ const P = {
     K.anim((t) => (g.rotation.x = g.userData.rest.x + 0.08 + Math.sin(t * 2.2) * 0.07));
   },
   eyes(K, color) {
-    K.box('cabeca', [0.25, 0.6, 0.53], [0.22, 0.12, 0.04], color, { glow: 2.6, line: false });
-    K.box('cabeca', [-0.25, 0.6, 0.53], [0.22, 0.12, 0.04], color, { glow: 2.6, line: false });
+    K.box('cabeca', [0.24, 0.53, 0.57], [0.26, 0.15, 0.04], color, { glow: 2.6, line: false });
+    K.box('cabeca', [-0.24, 0.53, 0.57], [0.26, 0.15, 0.04], color, { glow: 2.6, line: false });
   },
   gauntlets(K, c) {
     K.sym('mao_E', [0, -0.12, 0.02], [0.56, 0.5, 0.56], c.plate);
@@ -691,22 +693,11 @@ export const FORMS = {
       P.orbit(K, ['#fff6be', '#f0d02a'], { n: 6, r: 1.2, size: 0.1, tall: 3, glow: 2.6, speed: 3 });
     },
   },
+  // corcel de quatro patas (cavaloForms.js): o corpo humano some e o corcel aparece no lugar
   cavalo_demonio: {
-    nome: 'Cavaleiro do Abismo', size: 1.24, style: 'fera',
-    colors: { pele: '#4a5ab0', cabelo: '#6fe0ff', camisa: '#3a3a8a', colete: '#2a1a3a', calca: '#3a3a8a', botas: '#1a1a2a', olhos: '#6fe0ff' },
-    build(K) {
-      const c = { body: '#4a5ab0', snout: '#5a6ac0', dark: '#2a1a3a', jaw: '#3a3a8a', eye: '#6fe0ff', hoof: '#2a1a3a', hoofGlow: '#6fe0ff', spike: '#2a1a3a' };
-      P.head(K, c);
-      P.snout(K, c, { len: 0.78, w: 0.6, mouthGlow: '#6fe0ff' });
-      P.ears(K, c, 'cavalo');
-      K.box('cabeca', [0, 1.2, 0.3], [0.14, 0.4, 0.14], '#2a1a3a', { r: [0.4, 0, 0] }); // chifre da testa
-      P.mane(K, ['#6fe0ff', '#3ab8ff', '#bff6ff'], { n: 9, rows: 3, len: 0.8, glow: 1.6, tilt: 0.6 });
-      P.spine(K, { spike: '#6fe0ff', alt: '#3ab8ff' }, { n: 6, glow: 1.6, size: 0.36 });
-      for (const s of ['ombro_E', 'ombro_D']) for (let i = 0; i < 3; i++) K.box(s, [(s === 'ombro_E' ? 1 : -1) * (0.15 + i * 0.12), 0.35 + i * 0.1, -0.1 + i * 0.1], [0.14, 0.45, 0.14], '#2a1a3a', { r: [0, 0, (s === 'ombro_E' ? -1 : 1) * 0.6] });
-      P.bands(K, '#ff2a4a', { glow: 1.8, torso: [0.4, 0.8] });
-      P.hooves(K, c);
-      P.tail(K, { tail: '#6fe0ff', alt: '#3ab8ff', tip: '#bff6ff' }, { n: 5, size: 0.3, len: 0.4, droop: -0.9, curl: 0.2, glow: 1.6, tuft: true, tipGlow: 1.8 });
-    },
+    nome: 'Corcel do Abismo', size: 1, style: 'fera',
+    colors: { pele: '#3a52c4', cabelo: '#3ad8ff', camisa: '#232842', colete: '#2f375a', calca: '#1b1f36', botas: '#191c30', olhos: '#6af0ff' },
+    quad: buildSteed,
   },
   eclipse: {
     nome: 'Sombra Total', size: 1.15, style: 'serpente', hover: 0.35,
@@ -724,51 +715,75 @@ export const FORMS = {
 };
 
 // ---------------------------------------------------------------- aplicar no lutador
-// cria o corpo da forma (escondido) e devolve { on(), off(), update(dt) }
-export function createForm(fighter, fruitId) {
+// cria o corpo da forma (escondido) e devolve { on(), off(), update(dt) }.
+// ownScale=false: quem chama cuida do tamanho e do voo (formStages.js, entre híbrida e completa).
+export function createForm(fighter, fruitId, { ownScale = true } = {}) {
   const def = FORMS[fruitId];
   if (!def) return null;
   const K = new Kit(fighter);
-  def.build(K);
+  def.build?.(K);
   const meshes = K.build();
-  const baseScale = fighter.scene.scale.x;
+  // corpo de quatro patas: troca o humanoide inteiro (que continua animando escondido)
+  const quad = def.quad ? def.quad(fighter) : null;
+  const human = fighter.bones.cintura;
+  // escala original do lutador (guardada uma vez: formas trocadas não acumulam tamanho)
+  fighter.baseScale ??= fighter.scene.scale.x;
+  const baseScale = fighter.baseScale;
   const st = { on: false, k: 0, t: 0 };
   const show = (v) => {
     meshes.forEach((m) => (m.visible = v));
     K.root.forEach((o) => (o.visible = v));
+    if (quad) {
+      quad.visible = v;
+      human.visible = !v;
+    }
   };
   show(false);
   return {
     def,
+    quad,
     style: def.style,
     get active() {
       return st.on;
     },
     on() {
       st.on = true;
+      fighter.look?.setVisible(false); // penteado, expressão e marcas somem dentro da forma
       fighter.paint({ ...fighter.colors, ...def.colors });
       show(true);
     },
     off() {
       st.on = false;
       fighter.paint(fighter.colors);
+      fighter.look?.setVisible(true);
       show(false);
     },
     // cresce/encolhe suave, paira (voo/serpente), anima cauda, asas, chamas e órbitas
     update(dt) {
       st.t += dt;
       st.k += ((st.on ? 1 : 0) - st.k) * Math.min(1, dt * 7);
-      fighter.scene.scale.setScalar(baseScale * (1 + (def.size - 1) * st.k));
-      const hover = (def.hover ?? 0) * st.k;
-      fighter.scene.position.y = hover ? hover + Math.sin(st.t * 2.2) * 0.06 * st.k : 0;
+      if (ownScale) {
+        fighter.scene.scale.setScalar(baseScale * (1 + (def.size - 1) * st.k));
+        const hover = (def.hover ?? 0) * st.k;
+        fighter.scene.position.y = hover ? hover + Math.sin(st.t * 2.2) * 0.06 * st.k : 0;
+      }
       if (st.on) for (const a of K.anims) a(st.t);
+      if (st.on) quad?.update(dt);
     },
     dispose() {
+      if (st.on) fighter.paint(fighter.colors);
+      fighter.look?.setVisible(true);
+      human.visible = true;
+      if (ownScale) {
+        fighter.scene.scale.setScalar(baseScale);
+        fighter.scene.position.y = 0;
+      }
       meshes.forEach((m) => {
         m.removeFromParent();
         m.geometry.dispose();
       });
       K.root.forEach((o) => o.removeFromParent());
+      quad?.dispose();
     },
   };
 }

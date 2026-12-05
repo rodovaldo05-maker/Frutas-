@@ -193,6 +193,10 @@ export function createFightHud({ onAction, onMove } = {}) {
     setStyles(names) {
       players.forEach((p, i) => (p.querySelector('.estilo').textContent = names[i]));
     },
+    // marca de 50% na barra de Fúria (a fruta do jogador tem forma Híbrida)
+    setFuryMark(on) {
+      el.querySelector('.energia.furia').classList.toggle('marca', !!on);
+    },
     setForm(name, i = 0) {
       players[i].querySelector('.forma').textContent = name;
       players[i].classList.toggle('transformado', name !== 'Humana');

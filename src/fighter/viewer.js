@@ -11,6 +11,11 @@ import { createFruitUi } from './fruitSelect.js';
 import { createFightHud } from './fightHud.js';
 import { FightFx } from './fightFx.js';
 import { createFightCore } from './fightCore.js';
+import { createForm, FORMS } from './fruitForms.js';
+import { describeLab, dressLabHybrid } from './labHybrids.js';
+import { loadLooks, saveLooks, lookColors, applyLook } from './customLook.js';
+import { createCustomStage } from './customStage.js';
+import { createCustomizer } from './customizer.js';
 
 const canvas = document.getElementById('cena');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -56,6 +61,8 @@ rimLight.position.set(-5, 4, -6);
 scene.add(rimLight);
 
 // chão da arena: lajotas de pedra + anel dourado no centro
+const arena = new THREE.Group();
+scene.add(arena);
 (() => {
   const c = document.createElement('canvas');
   c.width = c.height = 128;
@@ -79,26 +86,29 @@ scene.add(rimLight);
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.95 }));
   floor.rotation.x = -Math.PI / 2;
   floor.receiveShadow = true;
-  scene.add(floor);
+  arena.add(floor);
   const ring = new THREE.Mesh(new THREE.RingGeometry(2.6, 2.8, 64), new THREE.MeshStandardMaterial({ color: '#c9a24a', roughness: 0.6, metalness: 0.3 }));
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.005;
-  scene.add(ring);
+  arena.add(ring);
   const stone = new THREE.MeshStandardMaterial({ color: '#7b7684', roughness: 0.95 });
   for (let i = -4; i <= 4; i++) {
     const h = 3 + (i % 2 === 0 ? 1.2 : 0);
     const col = new THREE.Mesh(new THREE.BoxGeometry(0.8, h, 0.8), stone);
     col.position.set(i * 3.2, h / 2, -9);
     col.castShadow = col.receiveShadow = true;
-    scene.add(col);
+    arena.add(col);
   }
   const wall = new THREE.Mesh(new THREE.BoxGeometry(30, 1.1, 0.6), stone);
   wall.position.set(0, 0.55, -8);
   wall.receiveShadow = true;
-  scene.add(wall);
+  arena.add(wall);
 })();
 
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
+// tela de customização: pedestal no porto (escondido fora dela)
+const stage = createCustomStage(scene);
+let customYaw = 0.25;
 
 // pós-processamento: a cena vai para uma imagem HDR com antisserrilhado; só o que passa de 1
 // (efeitos, faíscas, rastros) ganha brilho; depois o tom de cor do filme e o sRGB
@@ -164,30 +174,41 @@ const players = [
   { build: 'atleta', colors: {} },
   { build: 'lutador', colors: { camisa: '#a3222e', cabelo: '#b3262f', pele: '#a66a42', calca: '#2a2a2e' } },
 ];
+let looks = loadLooks(); // penteado, rosto, marcas e cores de cada jogador (tela de customização)
+const colorsOf = (i) => lookColors(looks[i], players[i].colors);
 let fighters = [];
 let sheet = [];
 let lineup = [];
-let mode = 'luta'; // luta | folha | fisicos | giro
+let mode = 'luta'; // luta | folha | fisicos | giro | custom
 let clipName = 'L·Guarda';
 let selected = 0;
 let spin = 0.6;
+const view = { dist: 6.2, y: 1.12 }; // câmera do modo Girar
 const ready = { done: false };
 
 function place() {
   fighters.forEach((f, i) => {
-    f.root.visible = mode === 'luta' || (mode === 'giro' && i === selected);
+    f.root.visible = mode === 'luta' || ((mode === 'giro' || mode === 'custom') && i === selected);
     // na luta cada um olha para o outro; o Jogador 2 é espelhado para os dois mostrarem o peito
     // para a câmera (a guarda abre o tronco para o lado de quem assiste)
     f.root.scale.x = mode === 'luta' && i === 1 ? -1 : 1;
     if (mode === 'luta') {
       f.root.rotation.y = i === 0 ? Math.PI / 2 : -Math.PI / 2;
       f.root.position.set(i === 0 ? -1.3 : 1.3, 0, 0);
+    } else if (mode === 'custom') {
+      f.root.position.set(0, stage.top, 0);
+      f.root.rotation.y = customYaw;
     } else f.root.position.set(0, 0, 0);
   });
+  arena.visible = mode !== 'custom';
+  stage.visible = mode === 'custom';
+  document.getElementById('botoes').style.display = mode === 'custom' ? 'none' : '';
   sheet.forEach((c) => (c.root.visible = mode === 'folha'));
   fightHud.setVisible(mode === 'luta');
   core.setPaused(mode !== 'luta' || fruitUi.isOpen);
   if (mode === 'luta' && fighters.length === 2) core.setFighters(fighters);
+  if (mode !== 'luta') core.formsOff();
+  if (mode === 'custom') fighters[selected]?.play('Guarda em repouso', { loop: true, fade: 0.25 });
   else fightFx.clear();
   portraitAt = performance.now() + 500;
   lineup.forEach((c) => (c.root.visible = mode === 'fisicos'));
@@ -199,15 +220,18 @@ async function build() {
   building = (async () => {
     for (const f of [...fighters, ...sheet, ...lineup]) f.dispose();
     const P = players[selected];
-    fighters = await Promise.all(players.map((p) => createFighter(p)));
+    fighters = await Promise.all(players.map((p, i) => createFighter({ ...p, colors: colorsOf(i) })));
+    fighters.forEach((f, i) => applyLook(f, looks[i]));
+    const PL = { ...P, colors: colorsOf(selected) };
     const yaws = [0, 0.6, Math.PI / 2, Math.PI];
-    sheet = await Promise.all(yaws.map(() => createFighter(P)));
+    sheet = await Promise.all(yaws.map(() => createFighter(PL)));
     sheet.forEach((c, k) => {
       c.root.rotation.y = yaws[k];
       c.root.position.set((k - 1.5) * 2.1, 0, 0);
     });
     const ids = Object.keys(BUILDS);
-    lineup = await Promise.all(ids.map((b) => createFighter({ ...P, build: b })));
+    lineup = await Promise.all(ids.map((b) => createFighter({ ...PL, build: b })));
+    for (const f of [...sheet, ...lineup]) applyLook(f, looks[selected]);
     lineup.forEach((c, k) => {
       c.root.rotation.y = 0.35;
       c.root.position.set((k - (ids.length - 1) / 2) * 2.2, 0, 0);
@@ -219,7 +243,7 @@ async function build() {
     // golpe de uma vez só: ao terminar, volta para a guarda
     fighters.forEach((f, i) => f.mixer.addEventListener('finished', (e) => {
       if (mode === 'luta') core.finished(i, e.action);
-      else f.play(clipName);
+      else if (mode !== 'custom') f.play(clipName);
     }));
     place();
     ready.done = true;
@@ -321,13 +345,116 @@ ui.addEventListener('click', (e) => {
 refreshUi();
 build();
 
-// arrastar gira no modo Girar
+// ---------------------------------------------------------------- tela de customização
+let backMode = 'luta';
+// o lutador fica na esquerda (painel na direita); em pé, fica em cima (painel embaixo)
+function customCamera() {
+  const w = window.innerWidth;
+  const h = window.innerHeight;
+  const tall = h > w;
+  const y = stage.top;
+  camera.position.set(0, y + 1.75, tall ? 12.5 : 8.6);
+  camera.lookAt(0, y + 1.2, 0);
+  camera.setViewOffset(w, h, tall ? 0 : w * 0.22, tall ? h * 0.22 : 0, w, h);
+}
+// veste o visual (cores das regiões + peças); só repinta o corpo se as cores mudaram
+function dressFighter(i, look, f = fighters[i]) {
+  if (!f) return;
+  const colors = lookColors(look, players[i].colors);
+  const key = JSON.stringify(colors);
+  if (f.paintKey !== key) {
+    f.paint(colors);
+    f.colors = colors;
+    f.paintKey = key;
+    if (f === fighters[i]) core.repaint(i); // roupa/forma da fruta por cima das cores novas
+  }
+  applyLook(f, look);
+}
+// miniatura 3D: o rosto do próprio lutador com a opção vestida, num fundo escuro
+const thumbCam = new THREE.PerspectiveCamera(30, 1, 0.05, 30);
+const thumbBg = new THREE.Color('#1c1c3a');
+const thumbV = new THREE.Vector3();
+const thumbCanvas = document.createElement('canvas');
+function thumb(i, look) {
+  const f = fighters[i];
+  if (!f || mode !== 'custom') return null;
+  dressFighter(i, look);
+  const S = 128;
+  const pr = renderer.getPixelRatio();
+  f.root.updateMatrixWorld(true);
+  const head = f.bones.cabeca;
+  const tall = !['original', 'raspado'].includes(look.cabelo);
+  thumbCam.position.copy(head.localToWorld(thumbV.set(0.6, tall ? 0.95 : 0.75, tall ? 3.4 : 2.8)));
+  thumbCam.lookAt(head.localToWorld(thumbV.set(0, tall ? 0.78 : 0.58, 0)));
+  const bg = scene.background;
+  const fog = scene.fog;
+  scene.background = thumbBg;
+  scene.fog = null;
+  stage.visible = false;
+  renderer.setViewport(0, 0, S, S);
+  renderer.setScissor(0, 0, S, S);
+  renderer.setScissorTest(true);
+  renderer.render(scene, thumbCam);
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
+  scene.background = bg;
+  scene.fog = fog;
+  stage.visible = true;
+  const px = Math.round(S * pr);
+  thumbCanvas.width = thumbCanvas.height = px;
+  const c = renderer.domElement;
+  thumbCanvas.getContext('2d').drawImage(c, 0, c.height - px, px, px, 0, 0, px, px);
+  return thumbCanvas.toDataURL('image/jpeg', 0.86);
+}
+const customizer = createCustomizer({
+  looks,
+  preview(i, look) {
+    looks[i] = { ...look };
+    dressFighter(i, look);
+  },
+  thumb,
+  rotate(da) {
+    customYaw += da;
+    if (fighters[selected]) fighters[selected].root.rotation.y = customYaw;
+  },
+  player(i) {
+    selected = i;
+    place();
+  },
+  save(list) {
+    looks = list.map((l) => ({ ...l }));
+    saveLooks(looks);
+  },
+  close(result) {
+    if (result) {
+      looks = result.map((l) => ({ ...l }));
+      saveLooks(looks);
+    } else looks = loadLooks();
+    mode = backMode;
+    build();
+    refreshUi();
+  },
+});
+function openCustom() {
+  if (customizer.isOpen || !ready.done) return;
+  backMode = mode === 'custom' ? 'luta' : mode;
+  if (fruitUi.isOpen) fruitUi.close();
+  core.reset();
+  mode = 'custom';
+  customYaw = 0.25;
+  place();
+  customizer.open(selected);
+}
+document.getElementById('personagem').addEventListener('click', openCustom);
+
+// arrastar gira no modo Girar (e na customização)
 let drag = null;
 canvas.addEventListener('pointerdown', (e) => (drag = e.clientX));
 window.addEventListener('pointerup', () => (drag = null));
 window.addEventListener('pointermove', (e) => {
-  if (drag === null || mode !== 'giro') return;
-  fighters[selected] && (fighters[selected].root.rotation.y += (e.clientX - drag) * 0.01);
+  if (drag === null || (mode !== 'giro' && mode !== 'custom')) return;
+  if (fighters[selected]) fighters[selected].root.rotation.y += (e.clientX - drag) * 0.01;
+  if (mode === 'custom') customYaw = fighters[selected]?.root.rotation.y ?? customYaw;
   drag = e.clientX;
   spin = 0;
 });
@@ -359,25 +486,36 @@ function frame() {
   }
   if (mode === 'luta') core.update(dt);
   fightFx.update(dt);
-  for (const f of [...fighters, ...sheet, ...lineup]) if (f.root.visible) f.update(dt);
+  for (const f of [...fighters, ...sheet, ...lineup]) {
+    if (!f.root.visible) continue;
+    f.update(dt);
+    f.look?.update(dt);
+  }
+  stage.update(raw);
   if (mode === 'fisicos') {
     camera.position.set(0, 1.45, 13.2);
     camera.lookAt(0, 1.2, 0);
   } else if (mode === 'folha') {
     camera.position.set(0, 1.4, 10.6);
     camera.lookAt(0, 1.2, 0);
+  } else if (mode === 'custom') {
+    customCamera();
   } else if (mode === 'luta') {
     fitFightCamera(dt);
     camera.position.add(fightFx.shakeOffset(shakeV));
   } else {
     const f = fighters[selected];
     if (f) f.root.rotation.y += dt * spin;
-    camera.position.set(0, 1.5, 6.2);
-    camera.lookAt(0, 1.12, 0);
+    camera.position.set(0, view.y + 0.38, view.dist);
+    camera.lookAt(0, view.y, 0);
   }
   if (mode === 'luta' && portraitAt && performance.now() > portraitAt && fighters.length === 2) {
     portraitAt = 0;
     portraits();
+  }
+  if (mode !== 'custom' && camera.view?.enabled) {
+    camera.clearViewOffset();
+    camera.updateProjectionMatrix();
   }
   composer.render();
   requestAnimationFrame(frame);
@@ -413,4 +551,4 @@ function portraits() {
 requestAnimationFrame(frame);
 
 // ganchos para teste automático
-window.__corpo = { get fighters() { return fighters; }, get sheet() { return sheet; }, get lineup() { return lineup; }, ready, loop, camera, playAll, fruitUi, fightHud, core, fightFx, setMode: (m) => { mode = m; place(); refreshUi(); }, setSpin: (v) => (spin = v) };
+window.__corpo = { get fighters() { return fighters; }, get sheet() { return sheet; }, get lineup() { return lineup; }, ready, loop, camera, playAll, fruitUi, fightHud, core, fightFx, setMode: (m) => { mode = m; place(); refreshUi(); }, setSpin: (v) => (spin = v), forms: { createForm, FORMS }, THREE, view, customizer, openCustom, stage, lab: { describeLab, dressLabHybrid } };

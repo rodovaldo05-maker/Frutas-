@@ -136,7 +136,7 @@ export const KITS = {
   cavalo_demonio: {
     fx: 'eclipse', acento: '#d0fbff',
     especial: { nome: 'Galope Fantasma', clip: 'Passo Relâmpago', t: 0.15, passos: [['investida', { dano: 0.1, fantasma: true }]] },
-    forma: { nome: 'Cavaleiro do Abismo', clip: 'Forma Completa' },
+    forma: { nome: 'Corcel do Abismo', clip: 'Forma Completa' },
     fatal: { nome: 'Cavalgada do Abismo', clip: 'Passagem Umbral', t: 0.3, passos: [['portais', { n: 3, dano: 0.27 }]] },
   },
   eclipse: {

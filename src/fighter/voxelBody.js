@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import glbUrl from '../assets/fighter/corpo_base_voxel.glb?url';
+import { fightClips, FIGHT_ANIM_LIST } from './fightAnims.js';
 
 export const SEGMENTS = [
   'cintura', 'tronco', 'cabeca',
@@ -22,12 +23,8 @@ export const SEGMENTS = [
 ];
 export const SOCKETS = ['palma_D', 'palma_E', 'punho_D', 'punho_E', 'apoio_D', 'apoio_E', 'peito', 'boca', 'pegada'];
 
-// clipes úteis para a luta (os nomes vêm do arquivo)
-export const FIGHT_CLIPS = [
-  'Guarda em repouso', 'Andar', 'Correr', 'Salto', 'Jab', 'Direto', 'Gancho',
-  'Pistão curto', 'Pistão cruzado', 'Martelo de pistão', 'Esquiva · Frente', 'Esquiva · Trás',
-  'Esquiva · Deslize horizontal', 'Comer a fruta', 'Forma Híbrida', 'Morte · queda',
-];
+// clipes da luta (feitos em fightAnims.js por poses-chave e cinemática inversa)
+export const FIGHT_CLIPS = FIGHT_ANIM_LIST;
 
 // ---------------------------------------------------------------- físicos
 // fatores de largura/profundidade por grupo de segmentos; `ombros` afasta os ombros do centro
@@ -181,6 +178,7 @@ export async function createFighter({ build = 'viajante', colors = {}, scale = 0
   // animação
   const mixer = new THREE.AnimationMixer(scene);
   const clips = new Map(gltf.animations.map((c) => [c.name, c]));
+  for (const c of fightClips(gltf)) clips.set(c.name, c);
   let current = null;
   function play(name, { loop = true, fade = 0.18, speed = 1 } = {}) {
     const clip = clips.get(name);
@@ -225,6 +223,10 @@ export async function createFighter({ build = 'viajante', colors = {}, scale = 0
     sockets,
     build,
     clips: [...clips.keys()],
+    duration: (name) => clips.get(name)?.duration ?? 0,
+    get current() {
+      return current;
+    },
     mixer,
     play,
     setSegment,

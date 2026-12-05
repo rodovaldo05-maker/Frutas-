@@ -53,7 +53,7 @@ export const KITS = {
     fx: 'lobo', acento: '#ffffff',
     especial: { nome: 'Garra Relâmpago', clip: 'Garra oblíqua', t: 0.18, passos: [['investida', { dano: 0.11, garras: true, raio: true }]] },
     forma: { nome: 'Tigre Sagrado', clip: 'Forma Completa' },
-    fatal: { nome: 'Cem Garras do Tigre', clip: 'Garra da garganta', t: 0.3, passos: [['investida', { dano: 0.06 }], ['garras', { dano: 0.22, n: 9, at: 0.2, cor: '#fff3c0' }]] },
+    fatal: { nome: 'Cem Garras do Tigre', clip: 'Garra da garganta', anim: 'L·Garras', t: 0.3, passos: [['investida', { dano: 0.06 }], ['garras', { dano: 0.22, n: 9, at: 0.2, cor: '#fff3c0' }]] },
   },
   magma: {
     fx: 'brasa', acento: '#3a2420',
@@ -65,7 +65,7 @@ export const KITS = {
     fx: 'lobo', acento: '#d7dbe8',
     especial: { nome: 'Uivo de Caça', clip: 'Uivo de Caça', t: 0.25, passos: [['investida', { dano: 0.1, garras: true }]] },
     forma: { nome: 'Lobo Alfa', clip: 'Forma Completa' },
-    fatal: { nome: 'Caçada Lunar', clip: 'Caçada Lunar', t: 0.35, passos: [['lobisomem', {}], ['investida', { dano: 0.08, at: 0.1 }], ['garras', { dano: 0.18, n: 6, at: 0.35 }]] },
+    fatal: { nome: 'Caçada Lunar', clip: 'Caçada Lunar', anim: 'L·Rugido', t: 0.35, passos: [['lobisomem', {}], ['investida', { dano: 0.08, at: 0.1 }], ['garras', { dano: 0.18, n: 6, at: 0.35 }]] },
   },
   falcao: {
     fx: 'falcao', acento: '#efd7a4',
@@ -143,11 +143,39 @@ export const KITS = {
     fx: 'eclipse', acento: '#231634',
     especial: { nome: 'Orbe Sombrio', clip: 'Núcleo Sombrio', t: 0.3, passos: [['projetil', { tipo: 'shadow', n: 1, dano: 0.11 }]] },
     forma: { nome: 'Sombra Total', clip: 'Forma Híbrida' },
-    fatal: { nome: 'Horizonte Vazio', clip: 'Despertar · eclipse', t: 0.4, passos: [['vortice', { dano: 0.27, n: 5 }]] },
+    fatal: { nome: 'Horizonte Vazio', clip: 'Despertar · eclipse', anim: 'L·Ímã', t: 0.4, passos: [['vortice', { dano: 0.27, n: 5 }]] },
   },
 };
 
 export const kitOf = (fruitId) => KITS[fruitId] ?? null;
+
+// animação (fightAnims.js) que acompanha cada poder: escolhida pelo tipo do primeiro passo;
+// `anim` no poder troca a escolha
+const ANIM_BY_STEP = {
+  raio: (p) => (p.ceu ? 'L·Invocar céu' : 'L·Disparo'),
+  projetil: (p) => (['feather', 'lua', 'neve', 'sand', 'crystal'].includes(p.tipo) ? 'L·Arremesso' : 'L·Disparo'),
+  pilares: () => 'L·Golpe no chão',
+  onda: () => 'L·Varredura',
+  tsunami: () => 'L·Varredura',
+  investida: (p) => (p.garras ? 'L·Garras' : 'L·Estocada'),
+  portais: () => 'L·Estocada',
+  garras: () => 'L·Garras',
+  chuva: () => 'L·Invocar céu',
+  tempestade: () => 'L·Invocar céu',
+  ima: () => 'L·Ímã',
+  mitico: () => 'L·Rugido',
+  rugido: () => 'L·Rugido',
+  lobisomem: () => 'L·Rugido',
+  som: () => 'L·Rugido',
+  mergulho: () => 'L·Mergulho',
+  ciclone: () => 'L·Giro',
+  vortice: () => 'L·Giro',
+};
+export function animOf(power) {
+  if (power.anim) return power.anim;
+  const [tipo, p] = power.passos[0];
+  return ANIM_BY_STEP[tipo]?.(p) ?? 'L·Disparo';
+}
 
 // ---------------------------------------------------------------- execução
 // ctx (montado pelo combate): fx, cor, acento, fxId, mult (dano), esc (tamanho), dir (1/-1),
@@ -165,9 +193,8 @@ const ahead = (ctx, d) => V(ctx.dir * d, 0, 0);
 
 function strikeFx(ctx, at, big = 1) {
   const { fx, cor } = ctx;
-  fx.lib.flash(at, cor, 2.2 * big, 0.3);
-  fx.sparks(at, cor, Math.round(14 * big), 3.2, { gravity: 3, life: 0.5, size: 0.055 });
-  fx.sparks(at, '#ffffff', Math.round(6 * big), 2.4, { gravity: 2, life: 0.35, size: 0.04 });
+  fx.impactBurst(at, V(ctx.dir, 0, 0), cor, 0.8 + big * 0.45);
+  fx.sparks(at, cor, Math.round(10 * big), 3.2, { gravity: 3, life: 0.5, size: 0.055 });
 }
 
 const STEP = {
@@ -255,6 +282,8 @@ const STEP = {
         });
       });
       fx.shake(0.1, 0.2);
+      fx.groundRing(base, cor, 2.2, 0.5);
+      fx.dust(base, 7, 1.3);
       strikeFx(ctx, ctx.chest(), 1.2);
       ctx.hit(p.dano, { empurra: 0.15, lanca: 1 });
     });
@@ -295,6 +324,8 @@ const STEP = {
     const dir = V(ctx.dir, 0, 0);
     fx.myth(ctx.fxId, 'dash', from.clone().add(V(0, 1.3, 0)), dir);
     if (p.fantasma) fx.lib.portal(floorAt(from), cor, 1, 0.5, Math.PI / 2);
+    fx.dust(floorAt(from), 5, 1, dir);
+    fx.trail(ctx.user.sockets.punho_D ?? ctx.user.bones.mao_D, cor, { life: 0.3, width: 0.2 });
     ctx.slide(ctx.user, toX, 0.16, (pos) => {
       fx.sparks(pos.clone().add(V(0, 0.9 + Math.random() * 0.6, 0)), p.fantasma ? cor : ctx.acento, 3, 0.8, { gravity: 0, life: 0.4, size: 0.06 });
       if (p.raio) fx.sparks(pos.clone().add(V(0, 1.2, 0)), '#fff6be', 2, 2, { gravity: 0, life: 0.25, size: 0.04 });
@@ -450,6 +481,8 @@ const STEP = {
       ctx.lift(ctx.user, 0, 0.18);
       fx.later(0.18, () => {
         const at = ctx.chest();
+        fx.dust(floorAt(at), 8, 1.4);
+        fx.groundRing(floorAt(at), cor, 2.4, 0.5);
         fx.lib.feathers(at, V(ctx.dir, 0.6, 0), 1.6);
         fx.lib.impact(floorAt(at), cor, 2, 0.6);
         fx.lib.pulse(floorAt(at), cor, 2.4, 0.5);

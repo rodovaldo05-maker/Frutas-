@@ -2,6 +2,10 @@
 // Vistas: luta 2.5D (dois lutadores), folha (frente, 3/4, lado, costas) e giro.
 
 import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { createFighter, FIGHT_CLIPS, BUILDS, COLOR_OPTIONS } from './voxelBody.js';
 import { createFruitUi } from './fruitSelect.js';
 import { createFightHud } from './fightHud.js';
@@ -10,7 +14,8 @@ import { createFightCore } from './fightCore.js';
 
 const canvas = document.getElementById('cena');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
-renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && window.innerWidth < 1100);
+renderer.setPixelRatio(Math.min(mobile ? 1.6 : 2, window.devicePixelRatio || 1));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -95,6 +100,19 @@ scene.add(rimLight);
 
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
 
+// pós-processamento: a cena vai para uma imagem HDR com antisserrilhado; só o que passa de 1
+// (efeitos, faíscas, rastros) ganha brilho; depois o tom de cor do filme e o sRGB
+const composer = (() => {
+  const rt = new THREE.WebGLRenderTarget(2, 2, { type: THREE.HalfFloatType, samples: mobile ? 2 : 4 });
+  const c = new EffectComposer(renderer, rt);
+  c.addPass(new RenderPass(scene, camera));
+  const bloom = new UnrealBloomPass(new THREE.Vector2(256, 256), 0.7, 0.45, 0.92);
+  c.addPass(bloom);
+  c.addPass(new OutputPass());
+  c.bloom = bloom;
+  return c;
+})();
+
 // câmera da luta: os dois lutadores ficam entre a HUD de cima e a de baixo e cabem na largura
 // entre o analógico e os botões, em qualquer proporção de tela
 const FIGHT_BOX = { h: 2.55, w: 5.2 };
@@ -128,6 +146,17 @@ function fitFightCamera(dt = 0) {
     const ndc = camTmp.set(camFollow.x, 0, 0).project(camera).y;
     y += (ndc - (1 - 2 * feet)) * (visH / 2);
   }
+  // Golpe Fatal: a câmera fecha no lutador (de frente, um pouco de baixo) e volta
+  const cw = fightFx.cineWeight;
+  if (cw > 0 && fightFx.cine) {
+    const f = fightFx.cine.f.root.position;
+    const side = Math.sign(fightFx.cine.f.root.scale.x) || 1;
+    const look = camTmp.set(f.x + side * 0.35, f.y + 1.25, 0);
+    const pos = new THREE.Vector3(f.x + side * 1.4, f.y + 1.05, 5.4);
+    const base = new THREE.Vector3(camFollow.x, y - 0.32, 0);
+    camera.position.lerp(pos, cw);
+    camera.lookAt(base.lerp(look, cw));
+  }
 }
 
 // ---------------------------------------------------------------- lutadores
@@ -139,7 +168,7 @@ let fighters = [];
 let sheet = [];
 let lineup = [];
 let mode = 'luta'; // luta | folha | fisicos | giro
-let clipName = 'Guarda em repouso';
+let clipName = 'L·Guarda';
 let selected = 0;
 let spin = 0.6;
 const ready = { done: false };
@@ -147,8 +176,11 @@ const ready = { done: false };
 function place() {
   fighters.forEach((f, i) => {
     f.root.visible = mode === 'luta' || (mode === 'giro' && i === selected);
+    // na luta cada um olha para o outro; o Jogador 2 é espelhado para os dois mostrarem o peito
+    // para a câmera (a guarda abre o tronco para o lado de quem assiste)
+    f.root.scale.x = mode === 'luta' && i === 1 ? -1 : 1;
     if (mode === 'luta') {
-      f.root.rotation.y = i === 0 ? Math.PI / 2 - 0.55 : -Math.PI / 2 + 0.55;
+      f.root.rotation.y = i === 0 ? Math.PI / 2 : -Math.PI / 2;
       f.root.position.set(i === 0 ? -1.3 : 1.3, 0, 0);
     } else f.root.position.set(0, 0, 0);
   });
@@ -185,8 +217,8 @@ async function build() {
       f.play(clipName);
     }
     // golpe de uma vez só: ao terminar, volta para a guarda
-    fighters.forEach((f, i) => f.mixer.addEventListener('finished', () => {
-      if (mode === 'luta') core.finished(i);
+    fighters.forEach((f, i) => f.mixer.addEventListener('finished', (e) => {
+      if (mode === 'luta') core.finished(i, e.action);
       else f.play(clipName);
     }));
     place();
@@ -209,6 +241,7 @@ document.getElementById('recolher').addEventListener('click', () => ui.classList
 ui.classList.add('fechado'); // o painel de teste começa recolhido (botão Painel abre)
 // combate: os botões e o analógico controlam o Jogador 1; o Jogador 2 luta sozinho (ou fica parado)
 const fightFx = new FightFx(scene);
+fightFx.camera = camera;
 const fightHud = createFightHud({
   onAction(id) {
     if (mode === 'luta') core.act(0, id);
@@ -303,6 +336,10 @@ function resize() {
   const w = window.innerWidth;
   const h = window.innerHeight;
   renderer.setSize(w, h, false);
+  composer.setPixelRatio(renderer.getPixelRatio());
+  composer.setSize(w, h);
+  // o brilho roda em meia resolução (barato no celular)
+  composer.bloom.resolution.set(w / 2, h / 2);
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
 }
@@ -314,7 +351,12 @@ const shakeV = new THREE.Vector3();
 const loop = { paused: false };
 function frame() {
   const raw = loop.paused ? 0 : Math.min(0.05, clock.getDelta());
-  const dt = raw * (mode === 'luta' ? fightFx.timeScale : 1);
+  let dt = raw * (mode === 'luta' ? fightFx.timeScale : 1);
+  // pausa no impacto: tudo congela por alguns centésimos (o tremor continua)
+  if (fightFx.stopT > 0) {
+    fightFx.stopT -= raw;
+    dt = 0;
+  }
   if (mode === 'luta') core.update(dt);
   fightFx.update(dt);
   for (const f of [...fighters, ...sheet, ...lineup]) if (f.root.visible) f.update(dt);
@@ -337,7 +379,7 @@ function frame() {
     portraitAt = 0;
     portraits();
   }
-  renderer.render(scene, camera);
+  composer.render();
   requestAnimationFrame(frame);
 }
 

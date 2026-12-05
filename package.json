@@ -10,7 +10,8 @@
     "preview": "vite preview --host",
     "test": "vitest run",
     "android:sync": "npm run build && npx cap sync android",
-    "apk": "npm run android:sync && cd android && ./gradlew assembleDebug"
+    "apk": "npm run android:sync && cd android && ./gradlew assembleDebug",
+    "apk:corpo": "vite build --config vite.corpo.config.js && mv dist/corpo.html dist/index.html && npx cap sync android && cd android && ./gradlew assembleDebug -PcorpoLuta"
   },
   "dependencies": {
     "@capacitor/android": "^7.4.0",

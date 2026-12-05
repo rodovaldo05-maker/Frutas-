@@ -156,6 +156,7 @@ function playAll(name) {
 
 // ---------------------------------------------------------------- interface
 const ui = document.getElementById('painel');
+document.getElementById('recolher').addEventListener('click', () => ui.classList.toggle('fechado'));
 const chips = (list, attr, label, cur) => `<div class="row"><span>${label}</span>${list.map(([v, txt]) => `<button class="chip ${cur === v ? 'on' : ''}" data-${attr}="${v}">${txt}</button>`).join('')}</div>`;
 const swatches = (region, label) => `<div class="row"><span>${label}</span>${COLOR_OPTIONS[region].map((c) => `<button class="sw" data-region="${region}" data-v="${c}" style="background:${c}"></button>`).join('')}<button class="chip" data-region="${region}" data-v="">original</button></div>`;
 function refreshUi() {

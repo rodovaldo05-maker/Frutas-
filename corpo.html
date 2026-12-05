@@ -13,16 +13,69 @@
   .chip { background: #262a44; color: #f3ead2; border: 1px solid #4a4f78; border-radius: 6px; padding: 3px 7px; font-size: 11px; cursor: pointer; }
   .chip.on { background: #c9a24a; color: #1a1420; border-color: #f0d07a; }
   .muted { color: #9a95b8; font-size: 10px; }
-  #recolher { position: fixed; right: 10px; top: 10px; z-index: 2; background: rgba(14, 16, 32, 0.85); color: #f3ead2; border: 1px solid #c9a24a; border-radius: 8px; padding: 8px 12px; font-size: 13px; font-weight: 700; }
+  #botoes { position: fixed; right: 10px; top: 74px; z-index: 2; display: flex; gap: 6px; }
+  #botoes button { background: rgba(14, 16, 32, 0.85); color: #f3ead2; border: 1px solid #c9a24a; border-radius: 8px; padding: 8px 12px; font-size: 13px; font-weight: 700; }
   #painel.fechado { display: none; }
-  #painel { max-height: calc(100vh - 20px); overflow-y: auto; }
+  #painel { top: 74px; max-height: calc(100vh - 84px); overflow-y: auto; }
+
+  /* barra de vida com a fruta de cada jogador */
+  #hud { position: fixed; left: 0; right: 0; top: 0; height: 64px; display: flex; align-items: center; gap: 10px; padding: 6px 12px; box-sizing: border-box; color: #fff; pointer-events: none; z-index: 1; }
+  #hud[hidden] { display: none; }
+  #hud .lado { flex: 1; display: flex; align-items: center; gap: 8px; min-width: 0; }
+  #hud .j2 { flex-direction: row-reverse; text-align: right; }
+  #hud .emblema { width: 52px; height: 52px; flex: none; border-radius: 50%; background: radial-gradient(circle, #2a2440 55%, #120f1e); border: 3px solid var(--cor); box-shadow: 0 0 10px var(--cor); display: grid; place-items: center; font-weight: 900; font-size: 22px; }
+  #hud .emblema img { width: 46px; height: 46px; object-fit: contain; }
+  #hud .info { flex: 1; min-width: 0; }
+  #hud .nome { font-size: 12px; text-shadow: 0 1px 2px #000; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #hud .nome b { color: #ffe08a; }
+  #hud .vida { height: 14px; margin-top: 3px; background: #2a1420; border: 2px solid #f3ead2; border-radius: 4px; overflow: hidden; transform: skewX(-12deg); }
+  #hud .vida i { display: block; height: 100%; width: 100%; background: linear-gradient(#9cf06a, #3fae2a); }
+  #hud .j2 .vida { transform: skewX(12deg); }
+  #hud .tempo { flex: none; width: 50px; text-align: center; font-size: 28px; font-weight: 900; color: #ffe08a; text-shadow: 0 2px 0 #7a4a10, 0 0 6px #000; }
+
+  /* tela de escolha de fruta */
+  #escolha { position: fixed; inset: 0; z-index: 5; display: flex; flex-direction: column; background: radial-gradient(ellipse at top, rgba(40, 34, 80, 0.96), rgba(10, 10, 22, 0.97)); color: #f3ead2; padding: 10px max(10px, env(safe-area-inset-right)) 10px max(10px, env(safe-area-inset-left)); box-sizing: border-box; }
+  #escolha[hidden] { display: none; }
+  #escolha button { font: inherit; color: inherit; cursor: pointer; }
+  #escolha .topo { display: flex; align-items: center; gap: 10px; }
+  #escolha .titulo { flex: 1; text-align: center; font-size: 22px; font-weight: 900; letter-spacing: 1px; color: #ffe08a; text-transform: uppercase; text-shadow: 0 2px 0 #7a4a10; }
+  #escolha .titulo small { display: block; font-size: 12px; letter-spacing: 0; text-transform: none; color: #c9c3e6; text-shadow: none; }
+  #escolha .vaga { display: flex; align-items: center; gap: 8px; min-width: 180px; padding: 6px 10px; background: rgba(255, 255, 255, 0.05); border: 2px solid #4a4f78; border-radius: 10px; text-align: left; }
+  #escolha .vaga.j2 { flex-direction: row-reverse; text-align: right; }
+  #escolha .vaga.vez.j1 { border-color: #f0c040; box-shadow: 0 0 12px #f0c040; }
+  #escolha .vaga.vez.j2 { border-color: #f05050; box-shadow: 0 0 12px #f05050; }
+  #escolha .vaga small { display: block; font-size: 11px; color: #c9c3e6; }
+  #escolha .vaga b { font-size: 15px; }
+  #escolha .foto { width: 54px; height: 54px; display: grid; place-items: center; font-size: 24px; font-weight: 900; }
+  #escolha .foto img { width: 54px; height: 54px; object-fit: contain; }
+  #escolha .grade { flex: 1; overflow-y: auto; margin: 10px 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; align-content: start; }
+  #escolha .fruta { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 6px 4px; background: linear-gradient(rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02)); border: 2px solid #3a3e62; border-radius: 10px; }
+  #escolha .fruta:hover { border-color: var(--cor); }
+  #escolha .fruta.tem { border-color: var(--cor); box-shadow: 0 0 10px var(--cor) inset; }
+  #escolha .fruta img { width: 64px; height: 64px; object-fit: contain; }
+  #escolha .fruta span { font-size: 11px; font-weight: 700; text-align: center; line-height: 1.1; }
+  #escolha .m { position: absolute; top: 3px; font-style: normal; font-size: 10px; font-weight: 900; padding: 1px 4px; border-radius: 4px; color: #1a1420; }
+  #escolha .m.j1 { left: 3px; background: #f0c040; }
+  #escolha .m.j2 { right: 3px; background: #f05050; color: #fff; }
+  #escolha .rodape { display: flex; justify-content: center; gap: 10px; }
+  #escolha .rodape button { padding: 10px 22px; border-radius: 10px; border: 2px solid #c9a24a; background: #262a44; font-weight: 800; font-size: 15px; }
+  #escolha .rodape .lutar { background: linear-gradient(#f0c040, #c98a1a); color: #1a1420; }
+  #escolha .rodape .lutar:disabled { opacity: 0.4; cursor: default; }
+  @media (max-height: 460px) {
+    #escolha .vaga { min-width: 0; padding: 4px 8px; }
+    #escolha .foto, #escolha .foto img { width: 40px; height: 40px; }
+    #escolha .titulo { font-size: 17px; }
+    #escolha .fruta img { width: 50px; height: 50px; }
+    #escolha .grade { grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); margin: 6px 0; }
+    #escolha .rodape button { padding: 7px 18px; }
+  }
   .sw { width: 20px; height: 20px; border-radius: 4px; border: 2px solid #11121e; cursor: pointer; }
 </style>
 </head>
 <body>
 <canvas id="cena"></canvas>
 <div id="painel"></div>
-<button id="recolher">Painel</button>
+<div id="botoes"><button id="trocarFruta">Frutas</button><button id="recolher">Painel</button></div>
 <script type="module" src="/src/fighter/viewer.js"></script>
 </body>
 </html>

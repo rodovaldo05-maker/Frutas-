@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { createFighter, FIGHT_CLIPS, BUILDS, COLOR_OPTIONS } from './voxelBody.js';
+import { createFruitUi } from './fruitSelect.js';
 
 const canvas = document.getElementById('cena');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -114,6 +115,7 @@ function place() {
     } else f.root.position.set(0, 0, 0);
   });
   sheet.forEach((c) => (c.root.visible = mode === 'folha'));
+  fruitUi.setHudVisible(mode === 'luta');
   lineup.forEach((c) => (c.root.visible = mode === 'fisicos'));
 }
 
@@ -157,6 +159,10 @@ function playAll(name) {
 // ---------------------------------------------------------------- interface
 const ui = document.getElementById('painel');
 document.getElementById('recolher').addEventListener('click', () => ui.classList.toggle('fechado'));
+if (window.innerWidth < 1000) ui.classList.add('fechado'); // no celular o painel começa recolhido
+const fruitUi = createFruitUi();
+document.getElementById('trocarFruta').addEventListener('click', () => fruitUi.open());
+if (!fruitUi.picks[0] || !fruitUi.picks[1]) fruitUi.open();
 const chips = (list, attr, label, cur) => `<div class="row"><span>${label}</span>${list.map(([v, txt]) => `<button class="chip ${cur === v ? 'on' : ''}" data-${attr}="${v}">${txt}</button>`).join('')}</div>`;
 const swatches = (region, label) => `<div class="row"><span>${label}</span>${COLOR_OPTIONS[region].map((c) => `<button class="sw" data-region="${region}" data-v="${c}" style="background:${c}"></button>`).join('')}<button class="chip" data-region="${region}" data-v="">original</button></div>`;
 function refreshUi() {
@@ -244,4 +250,4 @@ requestAnimationFrame(frame);
 requestAnimationFrame(frame);
 
 // ganchos para teste automático
-window.__corpo = { get fighters() { return fighters; }, get sheet() { return sheet; }, get lineup() { return lineup; }, ready, loop, camera, playAll, setMode: (m) => { mode = m; place(); refreshUi(); }, setSpin: (v) => (spin = v) };
+window.__corpo = { get fighters() { return fighters; }, get sheet() { return sheet; }, get lineup() { return lineup; }, ready, loop, camera, playAll, fruitUi, setMode: (m) => { mode = m; place(); refreshUi(); }, setSpin: (v) => (spin = v) };

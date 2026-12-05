@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { createFighter, FIGHT_CLIPS, BUILDS, COLOR_OPTIONS } from './voxelBody.js';
 import { createFruitUi } from './fruitSelect.js';
 import { createFightHud } from './fightHud.js';
+import { FightFx } from './fightFx.js';
+import { createFightCore } from './fightCore.js';
 
 const canvas = document.getElementById('cena');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -97,7 +99,16 @@ const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
 // entre o analógico e os botões, em qualquer proporção de tela
 const FIGHT_BOX = { h: 2.55, w: 5.2 };
 const camTmp = new THREE.Vector3();
-function fitFightCamera() {
+const camFollow = { x: 0, w: 5.2 };
+function fitFightCamera(dt = 0) {
+  // acompanha o meio da luta e abre quando os dois se afastam
+  if (fighters.length === 2) {
+    const a = fighters[0].root.position.x;
+    const b = fighters[1].root.position.x;
+    const k = dt ? Math.min(1, dt * 4) : 1;
+    camFollow.x += ((a + b) / 2 - camFollow.x) * k;
+    camFollow.w += (Math.max(FIGHT_BOX.w, Math.abs(a - b) + 2.6) - camFollow.w) * k;
+  }
   const w = window.innerWidth;
   const h = window.innerHeight;
   const u = Math.min(h / 100, w * 0.0042);
@@ -105,16 +116,16 @@ function fitFightCamera() {
   const bottom = (u * 12) / h;
   const band = 1 - top - bottom;
   const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-  const dist = Math.max(FIGHT_BOX.h / (2 * t * band * 0.8), FIGHT_BOX.w / (2 * t * camera.aspect * 0.52));
+  const dist = Math.max(FIGHT_BOX.h / (2 * t * band * 0.8), camFollow.w / (2 * t * camera.aspect * 0.52));
   const visH = 2 * dist * t;
   const slack = Math.max(0, band - FIGHT_BOX.h / visH);
   const feet = 1 - bottom - slack * 0.45; // fração da tela (de cima) onde ficam os pés
   let y = 1.2;
   for (let k = 0; k < 4; k++) {
-    camera.position.set(0, y, dist);
-    camera.lookAt(0, y - 0.32, 0);
+    camera.position.set(camFollow.x, y, dist);
+    camera.lookAt(camFollow.x, y - 0.32, 0);
     camera.updateMatrixWorld();
-    const ndc = camTmp.set(0, 0, 0).project(camera).y;
+    const ndc = camTmp.set(camFollow.x, 0, 0).project(camera).y;
     y += (ndc - (1 - 2 * feet)) * (visH / 2);
   }
 }
@@ -143,6 +154,9 @@ function place() {
   });
   sheet.forEach((c) => (c.root.visible = mode === 'folha'));
   fightHud.setVisible(mode === 'luta');
+  core.setPaused(mode !== 'luta' || fruitUi.isOpen);
+  if (mode === 'luta' && fighters.length === 2) core.setFighters(fighters);
+  else fightFx.clear();
   portraitAt = performance.now() + 500;
   lineup.forEach((c) => (c.root.visible = mode === 'fisicos'));
 }
@@ -171,7 +185,10 @@ async function build() {
       f.play(clipName);
     }
     // golpe de uma vez só: ao terminar, volta para a guarda
-    for (const f of fighters) f.mixer.addEventListener('finished', () => f.play(walking ? 'Andar' : clipName));
+    fighters.forEach((f, i) => f.mixer.addEventListener('finished', () => {
+      if (mode === 'luta') core.finished(i);
+      else f.play(clipName);
+    }));
     place();
     ready.done = true;
     refreshUi();
@@ -190,45 +207,41 @@ function playAll(name) {
 const ui = document.getElementById('painel');
 document.getElementById('recolher').addEventListener('click', () => ui.classList.toggle('fechado'));
 ui.classList.add('fechado'); // o painel de teste começa recolhido (botão Painel abre)
-// HUD da luta: os botões tocam golpes no Jogador 1 (sem dano real; a vida do J2 só reage)
-const ACTIONS = {
-  ataque: ['Jab', 'Direto', 'Gancho'], forte: ['Talão rasante', 'Meia-lua de areia'], especial: ['Pistão cruzado'],
-  dash: ['Esquiva · Frente'], defesa: ['Esquiva · Trás'], transformar: ['Forma Híbrida'], golpe: ['Martelo de pistão'],
-};
-const DAMAGE = { ataque: 0.03, forte: 0.05, especial: 0.08, golpe: 0.15 };
-const combo = {};
-let hp2 = 1;
-let move = 0;
-let walking = false;
+// combate: os botões e o analógico controlam o Jogador 1; o Jogador 2 luta sozinho (ou fica parado)
+const fightFx = new FightFx(scene);
 const fightHud = createFightHud({
   onAction(id) {
-    const f = fighters[0];
-    if (!f || mode !== 'luta') return;
-    const list = ACTIONS[id];
-    combo[id] = ((combo[id] ?? -1) + 1) % list.length;
-    f.play(list[combo[id]], { loop: false, fade: 0.08 });
-    walking = false;
-    if (id === 'transformar') {
-      fightHud.setForm('Híbrida');
-      setTimeout(() => fightHud.setForm('Humana'), 1500);
-    }
-    if (DAMAGE[id]) {
-      hp2 -= DAMAGE[id];
-      fightHud.setHealth(1, Math.max(0, hp2));
-      if (hp2 <= 0) {
-        fightHud.announce('K.O.!');
-        hp2 = 1;
-        setTimeout(() => fightHud.setHealth(1, hp2), 1400);
-      }
-    }
+    if (mode === 'luta') core.act(0, id);
   },
   onMove(x) {
-    move = Math.abs(x) > 0.2 ? x : 0;
+    core.move(0, x);
+  },
+});
+const projV = new THREE.Vector3();
+const core = createFightCore({
+  fx: fightFx,
+  hud: fightHud,
+  project(p) {
+    projV.copy(p).project(camera);
+    if (projV.z > 1) return null;
+    return { x: (projV.x * 0.5 + 0.5) * window.innerWidth, y: (-projV.y * 0.5 + 0.5) * window.innerHeight };
   },
 });
 fightHud.setStyles(['Guerreiro Absoluto', 'Pernas Tempestuosas']);
-const fruitUi = createFruitUi({ onChange: (p) => fightHud.setFruits(p), onFight: () => mode === 'luta' && fightHud.announce('Lute!') });
+const fruitUi = createFruitUi({
+  onChange(p) {
+    fightHud.setFruits(p);
+    core.setFruits(p.map((id, i) => id ?? (i ? 'magma' : 'impacto')));
+    core.setPaused(mode !== 'luta' || fruitUi.isOpen);
+  },
+  onFight() {
+    if (mode !== 'luta') return;
+    core.reset();
+    fightHud.announce('Lute!');
+  },
+});
 fightHud.setFruits(fruitUi.picks);
+core.setFruits(fruitUi.picks.map((id, i) => id ?? (i ? 'magma' : 'impacto')));
 document.getElementById('trocarFruta').addEventListener('click', () => fruitUi.open());
 if (!fruitUi.picks[0] || !fruitUi.picks[1]) fruitUi.open();
 const chips = (list, attr, label, cur) => `<div class="row"><span>${label}</span>${list.map(([v, txt]) => `<button class="chip ${cur === v ? 'on' : ''}" data-${attr}="${v}">${txt}</button>`).join('')}</div>`;
@@ -239,6 +252,7 @@ function refreshUi() {
     <div class="cabp"><b>Painel de teste</b><button data-fechar aria-label="Fechar">✕</button></div>
     ${chips([['luta', 'Luta 2.5D'], ['folha', 'Folha'], ['fisicos', 'Físicos'], ['giro', 'Girar']], 'mode', 'Vista', mode)}
     ${chips(FIGHT_CLIPS.map((c) => [c, c]), 'clip', 'Movimento', clipName)}
+    ${chips([['lutador', 'Luta de volta'], ['boneco', 'Boneco parado']], 'ai', 'Oponente', core.ai)}
     ${chips([['0', 'Jogador 1'], ['1', 'Jogador 2']], 'sel', 'Editar', String(selected))}
     ${chips(Object.entries(BUILDS).map(([k, b]) => [k, b.nome]), 'build', 'Físico', P.build)}
     ${swatches('pele', 'Pele')}
@@ -253,7 +267,8 @@ ui.addEventListener('click', (e) => {
   const d = b.dataset;
   const P = players[selected];
   if ('fechar' in d) return ui.classList.add('fechado');
-  if (d.mode) {
+  if (d.ai) core.setAi(d.ai);
+  else if (d.mode) {
     mode = d.mode;
     place();
   } else if (d.clip) return playAll(d.clip);
@@ -295,9 +310,13 @@ window.addEventListener('resize', resize);
 resize();
 
 const clock = new THREE.Clock();
+const shakeV = new THREE.Vector3();
 const loop = { paused: false };
 function frame() {
-  const dt = loop.paused ? 0 : Math.min(0.05, clock.getDelta());
+  const raw = loop.paused ? 0 : Math.min(0.05, clock.getDelta());
+  const dt = raw * (mode === 'luta' ? fightFx.timeScale : 1);
+  if (mode === 'luta') core.update(dt);
+  fightFx.update(dt);
   for (const f of [...fighters, ...sheet, ...lineup]) if (f.root.visible) f.update(dt);
   if (mode === 'fisicos') {
     camera.position.set(0, 1.45, 13.2);
@@ -306,8 +325,8 @@ function frame() {
     camera.position.set(0, 1.4, 10.6);
     camera.lookAt(0, 1.2, 0);
   } else if (mode === 'luta') {
-    fitFightCamera();
-    walk(dt);
+    fitFightCamera(dt);
+    camera.position.add(fightFx.shakeOffset(shakeV));
   } else {
     const f = fighters[selected];
     if (f) f.root.rotation.y += dt * spin;
@@ -320,21 +339,6 @@ function frame() {
   }
   renderer.render(scene, camera);
   requestAnimationFrame(frame);
-}
-
-// analógico: anda com o Jogador 1 para frente e para trás
-function walk(dt) {
-  const f = fighters[0];
-  const other = fighters[1];
-  if (!f || !other) return;
-  if (move && !walking) {
-    walking = true;
-    f.play('Andar');
-  } else if (!move && walking) {
-    walking = false;
-    f.play(clipName);
-  }
-  if (move) f.root.position.x = Math.min(other.root.position.x - 0.9, Math.max(-3.4, f.root.position.x + move * dt * 1.7));
 }
 
 // retratos da HUD: o rosto de cada lutador renderizado num canto do quadro e copiado para a moldura
@@ -367,4 +371,4 @@ function portraits() {
 requestAnimationFrame(frame);
 
 // ganchos para teste automático
-window.__corpo = { get fighters() { return fighters; }, get sheet() { return sheet; }, get lineup() { return lineup; }, ready, loop, camera, playAll, fruitUi, fightHud, setMode: (m) => { mode = m; place(); refreshUi(); }, setSpin: (v) => (spin = v) };
+window.__corpo = { get fighters() { return fighters; }, get sheet() { return sheet; }, get lineup() { return lineup; }, ready, loop, camera, playAll, fruitUi, fightHud, core, fightFx, setMode: (m) => { mode = m; place(); refreshUi(); }, setSpin: (v) => (spin = v) };

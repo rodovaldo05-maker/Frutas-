@@ -1,5 +1,5 @@
 // As 22 frutas do jogo de luta (ícones de src/assets/fighter/frutas, na ordem dos arquivos).
-// Por enquanto só aparência: nome, ícone e cor de destaque; poderes vêm depois.
+// Nome, ícone e cor de destaque; os poderes de cada uma estão em fruitPowers.js.
 
 const icons = import.meta.glob('../assets/fighter/frutas/*.png', { eager: true, query: '?url', import: 'default' });
 

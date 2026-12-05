@@ -45,14 +45,16 @@ export function createFightHud({ onAction, onMove } = {}) {
       <div class="emblema"><img src="${A('emblema_centro')}" alt=""><span>∞</span></div>
     </div>
     <div class="energias">
-      <div class="energia furia"><img src="${A('barra_furia')}" alt=""><span class="rot">Fúria</span><div class="trilho"><i style="width:75%"></i></div><b class="pct">75%</b></div>
-      <div class="energia poder"><img data-peca="barra_poder" data-j="0" src="${A('barra_poder')}" alt=""><span class="rot">Poder da Fruta <small>(Despertar)</small></span><div class="trilho"><i style="width:100%"></i></div><b class="pct">100%</b></div>
+      <div class="energia furia"><img src="${A('barra_furia')}" alt=""><span class="rot">Fúria</span><div class="trilho"><i style="width:0%"></i></div><b class="pct">0%</b></div>
+      <div class="energia poder"><img data-peca="barra_poder" data-j="0" src="${A('barra_poder')}" alt=""><span class="rot">Poder da Fruta <small>(Despertar)</small></span><div class="trilho"><i style="width:50%"></i></div><b class="pct">50%</b></div>
     </div>
     <div class="analogico"><img class="base" src="${A('joystick_base')}" alt=""><img class="pino" src="${A('joystick_botao')}" alt=""></div>
     <div class="acoes">${BUTTONS.map(([id, rot, sub, img]) => `
-      <button class="acao ${id}" data-acao="${id}" aria-label="${rot}"><img data-peca="${img}" data-j="0" src="${A(img)}" alt=""><span>${rot}${sub ? `<small>${sub}</small>` : ''}</span></button>`).join('')}
+      <button class="acao ${id}" data-acao="${id}" aria-label="${rot}"><i class="recarga"></i><img data-peca="${img}" data-j="0" src="${A(img)}" alt=""><span>${rot}${sub ? `<small>${sub}</small>` : ''}</span></button>`).join('')}
     </div>
-    <div class="aviso" hidden></div>`;
+    <div class="aviso" hidden></div>
+    <div class="numeros"></div>
+    <div class="poder-nome j1" hidden></div><div class="poder-nome j2" hidden></div>`;
   document.body.appendChild(el);
 
   const $ = (s) => el.querySelector(s);
@@ -109,8 +111,58 @@ export function createFightHud({ onAction, onMove } = {}) {
   const aviso = $('.aviso');
   let avisoTimer = 0;
 
+  const energy = {};
+  const btnState = {};
+  const nums = $('.numeros');
+  const skillTimers = [0, 0];
+
   return {
     el,
+    // barras de Fúria e Poder do Jogador 1 (0..1)
+    setEnergy(kind, v) {
+      const pct = Math.round(Math.max(0, Math.min(1, v)) * 100);
+      if (energy[kind] === pct) return;
+      energy[kind] = pct;
+      const box = $(`.energia.${kind}`);
+      box.querySelector('.trilho i').style.width = `${pct}%`;
+      box.querySelector('.pct').textContent = `${pct}%`;
+      box.classList.toggle('cheia', pct >= 100);
+    },
+    // estado dos botões: ok (pode usar), cd (recarga 0..1), pronto (brilha), ativo
+    setButtons(map) {
+      for (const [id, st] of Object.entries(map)) {
+        const key = `${st.ok ? 1 : 0}${st.pronto ? 1 : 0}${st.ativo ? 1 : 0}${Math.ceil((st.cd ?? 0) * 20)}`;
+        if (btnState[id] === key) continue;
+        btnState[id] = key;
+        const b = $(`.acao.${id}`);
+        b.classList.toggle('bloq', !st.ok);
+        b.classList.toggle('pronto', !!st.pronto);
+        b.classList.toggle('ativo', !!st.ativo);
+        b.style.setProperty('--cd', Math.max(0, Math.min(1, st.cd ?? 0)));
+      }
+    },
+    // número de dano/cura que sobe e some (posição em pixels da tela)
+    popup(text, x, y, kind = 'dano') {
+      const n = document.createElement('b');
+      n.className = `num ${kind}`;
+      n.textContent = text;
+      n.style.left = `${x + (Math.random() - 0.5) * 30}px`;
+      n.style.top = `${y}px`;
+      nums.appendChild(n);
+      setTimeout(() => n.remove(), 900);
+    },
+    // nome do poder usado, no lado do jogador
+    skill(i, name, fatal = false) {
+      const b = $(`.poder-nome.j${i + 1}`);
+      b.textContent = name;
+      b.hidden = false;
+      b.classList.toggle('fatal', fatal);
+      b.classList.remove('anima');
+      void b.offsetWidth;
+      b.classList.add('anima');
+      clearTimeout(skillTimers[i]);
+      skillTimers[i] = setTimeout(() => (b.hidden = true), 1600);
+    },
     setVisible(v) {
       el.hidden = !v;
     },

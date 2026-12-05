@@ -8,6 +8,7 @@ export default defineConfig({
     outDir: 'dist',
     chunkSizeWarningLimit: 4000,
     assetsInlineLimit: 0,
+    rollupOptions: { input: { main: 'index.html', corpo: 'corpo.html' } },
   },
   server: { host: true },
   test: {

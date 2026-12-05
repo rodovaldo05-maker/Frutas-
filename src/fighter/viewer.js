@@ -2,7 +2,7 @@
 // Vistas: luta 2.5D (dois lutadores), folha (frente, 3/4, lado, costas) e giro.
 
 import * as THREE from 'three';
-import { createFighter, FIGHT_CLIPS, PALETTES } from './voxelBody.js';
+import { createFighter, FIGHT_CLIPS, BUILDS, COLOR_OPTIONS } from './voxelBody.js';
 
 const canvas = document.getElementById('cena');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
@@ -92,10 +92,14 @@ scene.add(rimLight);
 const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
 
 // ---------------------------------------------------------------- lutadores
-const palettes = ['viajante', 'carmesim'];
+const players = [
+  { build: 'atleta', colors: {} },
+  { build: 'lutador', colors: { camisa: '#a3222e', cabelo: '#b3262f', pele: '#a66a42', calca: '#2a2a2e' } },
+];
 let fighters = [];
 let sheet = [];
-let mode = 'luta'; // luta | folha | giro
+let lineup = [];
+let mode = 'luta'; // luta | folha | fisicos | giro
 let clipName = 'Guarda em repouso';
 let selected = 0;
 let spin = 0.6;
@@ -110,46 +114,68 @@ function place() {
     } else f.root.position.set(0, 0, 0);
   });
   sheet.forEach((c) => (c.root.visible = mode === 'folha'));
+  lineup.forEach((c) => (c.root.visible = mode === 'fisicos'));
 }
 
+let building = null;
 async function build() {
-  for (const f of [...fighters, ...sheet]) f.dispose();
-  fighters = await Promise.all(palettes.map((p) => createFighter({ palette: p })));
-  sheet = await Promise.all([0, 0.6, Math.PI / 2, Math.PI].map(() => createFighter({ palette: palettes[selected] })));
-  sheet.forEach((c, k) => {
-    c.root.rotation.y = [0, 0.6, Math.PI / 2, Math.PI][k];
-    c.root.position.set((k - 1.5) * 1.9, 0, 0);
-  });
-  for (const f of [...fighters, ...sheet]) {
-    scene.add(f.root);
-    f.play(clipName);
-  }
-  place();
-  ready.done = true;
-  refreshUi();
+  if (building) await building;
+  building = (async () => {
+    for (const f of [...fighters, ...sheet, ...lineup]) f.dispose();
+    const P = players[selected];
+    fighters = await Promise.all(players.map((p) => createFighter(p)));
+    const yaws = [0, 0.6, Math.PI / 2, Math.PI];
+    sheet = await Promise.all(yaws.map(() => createFighter(P)));
+    sheet.forEach((c, k) => {
+      c.root.rotation.y = yaws[k];
+      c.root.position.set((k - 1.5) * 2.1, 0, 0);
+    });
+    const ids = Object.keys(BUILDS);
+    lineup = await Promise.all(ids.map((b) => createFighter({ ...P, build: b })));
+    lineup.forEach((c, k) => {
+      c.root.rotation.y = 0.35;
+      c.root.position.set((k - (ids.length - 1) / 2) * 2.2, 0, 0);
+    });
+    for (const f of [...fighters, ...sheet, ...lineup]) {
+      scene.add(f.root);
+      f.play(clipName);
+    }
+    place();
+    ready.done = true;
+    refreshUi();
+  })();
+  await building;
+  building = null;
 }
 
 function playAll(name) {
   clipName = name;
-  for (const f of [...fighters, ...sheet]) f.play(name, { loop: true });
+  for (const f of [...fighters, ...sheet, ...lineup]) f.play(name, { loop: true });
   refreshUi();
 }
 
 // ---------------------------------------------------------------- interface
 const ui = document.getElementById('painel');
 const chips = (list, attr, label, cur) => `<div class="row"><span>${label}</span>${list.map(([v, txt]) => `<button class="chip ${cur === v ? 'on' : ''}" data-${attr}="${v}">${txt}</button>`).join('')}</div>`;
+const swatches = (region, label) => `<div class="row"><span>${label}</span>${COLOR_OPTIONS[region].map((c) => `<button class="sw" data-region="${region}" data-v="${c}" style="background:${c}"></button>`).join('')}<button class="chip" data-region="${region}" data-v="">original</button></div>`;
 function refreshUi() {
+  const P = players[selected];
   ui.innerHTML = `
-    ${chips([['luta', 'Luta 2.5D'], ['folha', 'Folha'], ['giro', 'Girar']], 'mode', 'Vista', mode)}
+    ${chips([['luta', 'Luta 2.5D'], ['folha', 'Folha'], ['fisicos', 'Físicos'], ['giro', 'Girar']], 'mode', 'Vista', mode)}
     ${chips(FIGHT_CLIPS.map((c) => [c, c]), 'clip', 'Movimento', clipName)}
     ${chips([['0', 'Jogador 1'], ['1', 'Jogador 2']], 'sel', 'Editar', String(selected))}
-    ${chips(Object.keys(PALETTES).map((p) => [p, p]), 'pal', 'Cores', palettes[selected])}
+    ${chips(Object.entries(BUILDS).map(([k, b]) => [k, b.nome]), 'build', 'Físico', P.build)}
+    ${swatches('pele', 'Pele')}
+    ${swatches('cabelo', 'Cabelo')}
+    ${swatches('camisa', 'Camisa')}
+    ${swatches('calca', 'Calça')}
     <div class="row muted">Modelo: viajante voxel · FRUTO Edição 18 (${fighters[0]?.clips.length ?? 0} clipes)</div>`;
 }
 ui.addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
   const d = b.dataset;
+  const P = players[selected];
   if (d.mode) {
     mode = d.mode;
     place();
@@ -157,8 +183,12 @@ ui.addEventListener('click', (e) => {
   else if (d.sel) {
     selected = Number(d.sel);
     build();
-  } else if (d.pal) {
-    palettes[selected] = d.pal;
+  } else if (d.build) {
+    P.build = d.build;
+    build();
+  } else if (d.region) {
+    if (d.v) P.colors[d.region] = d.v;
+    else delete P.colors[d.region];
     build();
   }
   refreshUi();
@@ -191,9 +221,12 @@ const clock = new THREE.Clock();
 const loop = { paused: false };
 function frame() {
   const dt = loop.paused ? 0 : Math.min(0.05, clock.getDelta());
-  for (const f of [...fighters, ...sheet]) if (f.root.visible) f.update(dt);
-  if (mode === 'folha') {
-    camera.position.set(0, 1.4, 10.2);
+  for (const f of [...fighters, ...sheet, ...lineup]) if (f.root.visible) f.update(dt);
+  if (mode === 'fisicos') {
+    camera.position.set(0, 1.45, 13.2);
+    camera.lookAt(0, 1.2, 0);
+  } else if (mode === 'folha') {
+    camera.position.set(0, 1.4, 10.6);
     camera.lookAt(0, 1.2, 0);
   } else if (mode === 'luta') {
     camera.position.set(0, 1.55, 8.6);
@@ -210,4 +243,4 @@ requestAnimationFrame(frame);
 requestAnimationFrame(frame);
 
 // ganchos para teste automático
-window.__corpo = { get fighters() { return fighters; }, get sheet() { return sheet; }, ready, loop, camera, playAll, setMode: (m) => { mode = m; place(); refreshUi(); }, setSpin: (v) => (spin = v) };
+window.__corpo = { get fighters() { return fighters; }, get sheet() { return sheet; }, get lineup() { return lineup; }, ready, loop, camera, playAll, setMode: (m) => { mode = m; place(); refreshUi(); }, setSpin: (v) => (spin = v) };

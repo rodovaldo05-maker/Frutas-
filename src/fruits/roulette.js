@@ -123,6 +123,15 @@ export function switchEaten(save, fruitId) {
   return { eaten: save.eaten, previous };
 }
 
+// Desequipar: fica sem fruta ativa; a atual continua na bolsa de consumidas com tudo guardado
+export function unequipEaten(save) {
+  if (!save.eaten) return null;
+  ensureConsumed(save);
+  const previous = save.eaten;
+  save.eaten = null;
+  return { previous };
+}
+
 // Comer: a fruta sai da mochila e vira a ativa; a anterior vai para a bolsa de consumidas
 export function eat(save, uid) {
   const it = remove(ensureBag(save), uid);

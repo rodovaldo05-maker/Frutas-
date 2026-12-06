@@ -16,8 +16,8 @@ const pct = (x) => `${(x * 100).toLocaleString('pt-BR', { maximumFractionDigits:
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class FruitShop {
-  constructor({ save, thumbs, audio, toast, openModal, closeModal, onChange, onHold, onEat, onDetail, reducedFx, onSwitch = () => {}, masteryOf = () => null }) {
-    Object.assign(this, { save, thumbs, audio, toast, openModal, closeModal, onChange, onHold, onEat, onDetail, reducedFx, onSwitch, masteryOf });
+  constructor({ save, thumbs, audio, toast, openModal, closeModal, onChange, onHold, onEat, onDetail, reducedFx, onSwitch = () => {}, onUnequip = () => false, masteryOf = () => null }) {
+    Object.assign(this, { save, thumbs, audio, toast, openModal, closeModal, onChange, onHold, onEat, onDetail, reducedFx, onSwitch, onUnequip, masteryOf });
     this.filter = 'todas';
     this.sort = 'nivel';
     this.selected = null;
@@ -89,8 +89,12 @@ export class FruitShop {
       const card = e.target.closest('[data-fruit]');
       if (!card) return;
       const id = card.dataset.fruit;
-      if (this.save.eaten?.fruit === id) return this.toast(`${fruitLabel(id)} já é a sua fruta ativa.`);
-      if (!(await this.confirm(`Usar a fruta ${fruitLabel(id)}? ${this.save.eaten ? `${fruitLabel(this.save.eaten.fruit)} fica guardada com a maestria.` : ''}`))) return;
+      if (this.save.eaten?.fruit === id) {
+        if (!(await this.confirm(`Desequipar ${fruitLabel(id)}? Ela fica guardada aqui com a maestria; você luta com o estilo até equipar de novo.`))) return;
+        if (this.onUnequip()) this.closeModal('bag');
+        return;
+      }
+      if (!(await this.confirm(`Equipar a fruta ${fruitLabel(id)}? ${this.save.eaten ? `${fruitLabel(this.save.eaten.fruit)} fica guardada com a maestria.` : ''}`))) return;
       if (this.onSwitch(id)) {
         this.closeModal('bag');
       }
@@ -320,7 +324,7 @@ export class FruitShop {
       .map((id) => {
         const m = this.masteryOf(id);
         const on = s.eaten?.fruit === id;
-        return `<button class="consumed-card${on ? ' on' : ''}" data-fruit="${id}" style="--rc:${RANK[rarityOf({ fruit: id })].cor}"><img src="${this.thumb(id)}" alt="" /><b>${fruitLabel(id)}</b><small>${m ? `Maestria ${m.level}${m.awake ? ' · Desperta' : ''}` : ''}</small>${on ? '<em>Em uso</em>' : ''}</button>`;
+        return `<button class="consumed-card${on ? ' on' : ''}" data-fruit="${id}" style="--rc:${RANK[rarityOf({ fruit: id })].cor}"><img src="${this.thumb(id)}" alt="" /><b>${fruitLabel(id)}</b><small>${m ? `Maestria ${m.level}${m.awake ? ' · Desperta' : ''}` : ''}</small>${on ? '<em>Em uso · tocar p/ tirar</em>' : ''}</button>`;
       })
       .join('');
     $('bag-frags').textContent = fmt(s.fragments);

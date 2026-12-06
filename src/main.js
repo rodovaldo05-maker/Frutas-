@@ -51,7 +51,7 @@ import { buildMarket } from './world/npcs.js';
 import { fruitThumbs } from './fruits/fruitArt.js';
 import { fruitUrl } from './ui/sprites.js';
 import { FruitShop } from './ui/fruitShop.js';
-import { eat, findItem, isWaterCursed, ensureBag, rarityOf, ensureConsumed, switchEaten } from './fruits/roulette.js';
+import { eat, findItem, isWaterCursed, ensureBag, rarityOf, ensureConsumed, switchEaten, unequipEaten } from './fruits/roulette.js';
 import { RANK, FRUIT, fruitName, draw as drawFruit, validate as validateFruits } from './fruits/catalog.js';
 import { CatalogScreen } from './ui/catalogScreen.js';
 import { maxStamina, maxHealth, maxEnergy, POINTS_PER_LEVEL, damageMultipliers } from './progression/status.js';
@@ -2598,22 +2598,38 @@ async function boot() {
     onHold: () => applyHeld(),
     onEat: (item) => startEating(item),
     onSwitch: (fruitId) => switchFruit(fruitId),
+    onUnequip: () => unequipFruit(),
     masteryOf: (fruitId) => ({ level: domainOf(save, fruitId).level, awake: !!save.awakened?.[fruitId] }),
   });
-  // Bolsa de frutas consumidas: troca a fruta ativa sem perder nada (fora de combate, no chão)
+  // Bolsa de frutas consumidas: equipar e desequipar à vontade, sem perder nada
+  // (só não no meio de uma técnica, comendo ou na transição de forma)
+  const canSwap = () => {
+    if (animator.eat || powers.busy || fatal || transition) {
+      hud.toast('Termine a técnica atual para trocar de fruta.');
+      return false;
+    }
+    return true;
+  };
+  function unequipFruit() {
+    if (!canSwap()) return false;
+    if (form) setForm(null, true);
+    const r = unequipEaten(save);
+    if (!r) return false;
+    if (save.equipped === 'fruta') save.equipped = 'estilo';
+    applyFruit();
+    refreshProfile();
+    fx.ring(ctl.pos, '#cfd6e6', 2.5, 0.4);
+    audio.play('base', 'wing', 0.7);
+    hud.toast(`${fruitLabel(r.previous)} guardada na bolsa · lutando com o estilo`);
+    saveNow(true);
+    return true;
+  }
   function switchFruit(fruitId) {
-    if (ctl.state !== 'ground' || animator.eat || powers.busy || fatal || transition) {
-      hud.toast('Para trocar de fruta, fique parado no chão e fora de uma técnica.');
-      return false;
-    }
-    const near = arena.targets.some((t) => t.alive && t.hostile && t.state && t.state !== 'idle' && Math.hypot(t.pos.x - ctl.pos.x, t.pos.z - ctl.pos.z) < 18);
-    if (near) {
-      hud.toast('Saia do combate para trocar de fruta.', 'bad');
-      return false;
-    }
+    if (!canSwap()) return false;
     if (form) setForm(null, true);
     const r = switchEaten(save, fruitId);
     if (!r) return false;
+    save.equipped = 'fruta';
     applyFruit();
     refreshProfile();
     const f = eatenFruit();

@@ -1,6 +1,6 @@
 // Bolsa de frutas consumidas: a fruta anterior fica guardada e pode voltar a ser a ativa
 import { describe, it, expect } from 'vitest';
-import { eat, switchEaten, ensureConsumed, ensureBag } from '../src/fruits/roulette.js';
+import { eat, switchEaten, unequipEaten, ensureConsumed, ensureBag } from '../src/fruits/roulette.js';
 
 describe('bolsa de frutas consumidas', () => {
   it('comer outra fruta guarda a anterior com a maestria', () => {
@@ -20,5 +20,13 @@ describe('bolsa de frutas consumidas', () => {
   it('salvo antigo: a fruta ativa entra na bolsa', () => {
     const save = { eaten: { fruit: 'mare', at: 1 } };
     expect(ensureConsumed(save)).toEqual(['mare']);
+  });
+  it('desequipar deixa sem fruta e mantém a bolsa; equipar de novo volta', () => {
+    const save = { eaten: { fruit: 'lobo', at: 1 }, consumed: ['brasa'] };
+    expect(unequipEaten(save).previous.fruit).toBe('lobo');
+    expect(save.eaten).toBe(null);
+    expect(save.consumed).toEqual(['brasa', 'lobo']);
+    expect(unequipEaten(save)).toBe(null);
+    expect(switchEaten(save, 'lobo').eaten.fruit).toBe('lobo');
   });
 });

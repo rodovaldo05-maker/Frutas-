@@ -1394,3 +1394,11 @@ body.touch .skill-list.many .skill-row { height: 19px; font-size: 9.5px; }
 body.touch .skill-list.many .skill-row kbd { font-size: 10px; }
 body.touch .skill-list.many .skill-row .name { padding: 0 5px; }
 body.touch .skill-list.many .skill-row .name small { display: none; }
+
+/* lado direito só com Pular, Esquiva e Especial; Agachar e Defender vão para a borda esquerda */
+.act.block { width: calc(50px * var(--btn)); height: calc(50px * var(--btn)); right: auto; left: calc(14px + var(--safe-l)); bottom: calc(52px * var(--btn) + 22px + var(--safe-b)); }
+.act.crouch { width: calc(46px * var(--btn)); height: calc(46px * var(--btn)); right: auto; left: calc(16px + var(--safe-l)); bottom: calc(14px + var(--safe-b)); }
+body.lefty .act.block { left: auto; right: calc(14px + var(--safe-r)); }
+body.lefty .act.crouch { left: auto; right: calc(16px + var(--safe-r)); }
+.act.special { width: calc(54px * var(--btn)); height: calc(54px * var(--btn)); right: calc(170px * var(--btn) + var(--safe-r)); bottom: calc(14px + var(--safe-b)); font-size: calc(9.5px * var(--btn)); opacity: 1; }
+body.lefty .act.special { right: auto; left: calc(170px * var(--btn) + var(--safe-l)); }

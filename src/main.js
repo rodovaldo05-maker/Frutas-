@@ -65,6 +65,7 @@ import { SLOT_INFO } from './combat/guide/guideData.js';
 import { fruitStyle } from './combat/rules.js';
 import { FRUTOMotion } from './animation/fruto-motion.js';
 import { domainOf, addDomainXp, domainBonus } from './progression/domain.js';
+import { redeemCode } from './progression/codes.js';
 import { masteryXpToNext, MASTERY_MAX, envMultiplier, stageOf, addTrackXp, marcoMods, MARCOS, naturalLightning, envImmune, affinityCostMult, techniqueCdMult, MASTERY_AWAKEN, AWAKEN_TITLES } from './progression/mastery.js';
 import { PowerFx } from './vfx/powerFx.js';
 import { SkillBar } from './ui/skillBar.js';
@@ -3074,6 +3075,22 @@ async function boot() {
       saveNow(true);
       closeModal('pause');
       enterTitle();
+    },
+    onCode: (text) => {
+      const r = redeemCode(save, text);
+      if (!r.ok) return r;
+      const f = DATA.fruits.find((x) => x.id === r.fruit);
+      powers.domainLevel = r.level;
+      setupPowers?.();
+      refreshEquip();
+      refreshProfile();
+      if (modals.includes('status')) statusScreen.render();
+      audio.play('base', 'wing', 1);
+      fx.ring(ctl.pos, f?.color ?? '#ffd36b', 3.5, 0.6);
+      saveNow(true);
+      const msg = `Código resgatado! Maestria de ${f?.name ?? r.fruit}: ${r.before} → ${r.level} (máxima).`;
+      hud.toast(msg, 'gold');
+      return { ...r, msg };
     },
   });
   input.onPause = () => {

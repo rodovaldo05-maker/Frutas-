@@ -4,7 +4,7 @@
 const $ = (id) => document.getElementById(id);
 
 export class PauseMenu {
-  constructor({ settings, onChange, onResume, onSave, onRestart, onTitle }) {
+  constructor({ settings, onChange, onResume, onSave, onRestart, onTitle, onCode = () => null }) {
     this.settings = settings;
     this.onChange = onChange;
     this.root = $('pause');
@@ -13,6 +13,21 @@ export class PauseMenu {
     $('btn-save').addEventListener('click', () => onSave());
     $('btn-restart').addEventListener('click', () => onRestart());
     $('btn-title').addEventListener('click', () => onTitle());
+    // códigos de resgate
+    const redeem = () => {
+      const r = onCode($('code-input').value);
+      if (!r) return;
+      const msg = $('code-msg');
+      msg.textContent = r.msg;
+      msg.className = `code-msg ${r.ok ? 'ok' : 'bad'}`;
+      if (r.ok) $('code-input').value = '';
+    };
+    $('code-redeem').addEventListener('click', redeem);
+    $('code-input').addEventListener('keydown', (e) => {
+      e.stopPropagation(); // digitar não aciona os atalhos do jogo
+      if (e.key === 'Enter') redeem();
+    });
+    $('code-input').addEventListener('keyup', (e) => e.stopPropagation());
     for (const tab of this.root.querySelectorAll('[data-tab]')) {
       tab.addEventListener('click', () => this.showTab(tab.dataset.tab));
     }
@@ -64,6 +79,8 @@ export class PauseMenu {
     this.root.classList.toggle('hidden', !open);
     if (!open) return;
     this.root.querySelector('[data-tab="jogo"]').classList.toggle('hidden', fromTitle);
+    this.root.querySelector('[data-tab="codigos"]').classList.toggle('hidden', fromTitle);
+    $('code-msg').textContent = '';
     $('pause-title').textContent = fromTitle ? 'Configurações' : 'Pausa';
     this.showTab(tab);
   }

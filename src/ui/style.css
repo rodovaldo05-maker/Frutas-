@@ -1424,3 +1424,11 @@ body.lefty .act.special { right: auto; left: calc(170px * var(--btn) + var(--saf
 .consumed-card small { font-size: 9px; color: #cdbf9e; }
 .consumed-card.on { box-shadow: 0 0 0 2px #fff3c0, 0 0 10px var(--rc, #ffd36b); }
 .consumed-card em { position: absolute; top: 2px; right: 3px; font: 800 8px var(--body-font); font-style: normal; color: #2b1805; background: #ffd36b; border-radius: 6px; padding: 0 4px; }
+
+/* Códigos de resgate (pausa → Códigos) */
+.code-page { display: grid; gap: 12px; align-content: start; }
+.code-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.code-row input { flex: 1 1 180px; min-width: 0; padding: 10px 12px; border-radius: 10px; border: 2px solid var(--gold, #c9a24a); background: rgba(10, 8, 24, 0.75); color: #fff; font: inherit; font-size: 1.05em; }
+.code-msg { min-height: 1.4em; margin: 0; font-weight: 700; }
+.code-msg.ok { color: #7ee08a; }
+.code-msg.bad { color: #ff8a7a; }

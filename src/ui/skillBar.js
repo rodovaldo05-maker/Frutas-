@@ -3,8 +3,9 @@
 // recarga correndo por cima do nome e cadeado com o domínio necessário. Também cuida da
 // barra de Energia do status.
 
-import { AWAKEN_LEVEL } from '../fruits/powers.js';
+import { AWAKEN } from '../fruits/awakening.js';
 import { ICONS } from './icons.js';
+import { SLOT_INFO } from '../combat/guide/guideData.js';
 
 const $ = (id) => document.getElementById(id);
 export const SKILL_KEYS = ['Z', 'X', 'C', 'V'];
@@ -57,18 +58,21 @@ export class SkillBar {
     const rows = powers.map((p, i) => {
       const locked = domainLevel < p.unlock;
       return `<button data-btn class="skill-row${locked ? ' locked' : ''}" data-skill="${i}" title="${p.nome}: ${p.detalhe}">
-        <span class="use">Usar</span><kbd>${SKILL_KEYS[i]}</kbd>
+        <span class="use">Usar</span><kbd${p.cmdSlot ? ` title="${SLOT_INFO[p.cmdSlot].nome}"` : ''}>${p.cmdSlot ? SLOT_INFO[p.cmdSlot].seta : SKILL_KEYS[i]}</kbd>
         <span class="name">${locked ? `<span class="req">[${lockLabel} ${p.unlock}]</span>` : `${p.curto.length > 18 ? p.nome.split(' ')[0] : p.nome}${p.custo ? `<small>${p.custo}</small>` : ''}<span class="cd"></span><span class="sec"></span>`}</span>
       </button>`;
     });
     // slot 4 das frutas: despertar (atualização 13). awaken = { state, name, hits, total } ou true/false
     if (powers.length && awaken) {
       const a = typeof awaken === 'object' ? awaken : { state: 'bloqueado' };
-      const label = a.state === 'liberado' ? `${a.name}<span class="cd"></span>` : `<span class="req">${a.state === 'prova' ? `[Prova ${a.hits}/${a.total}]` : `[Dom. ${AWAKEN_LEVEL}]`}</span>`;
-      rows.push(`<button data-btn class="skill-row awaken${a.state === 'liberado' ? '' : ' locked'}" data-skill="3" title="Despertar${a.name ? `: ${a.name}` : ''}"><span class="use">Usar</span><kbd>V</kbd><span class="name">${label}</span></button>`);
+      const label = a.state === 'liberado' ? `${a.name}<span class="cd"></span>` : `<span class="req">${a.state === 'prova' ? `[Prova ${a.hits}/${a.total}]` : `[Maest. ${AWAKEN.level}]`}</span>`;
+      // guia V5.2: o despertar sai do Transformar neutro (tecla T); a linha também ativa
+      const guide = !!powers[0]?.guide;
+      rows.push(`<button data-btn class="skill-row awaken${a.state === 'liberado' ? '' : ' locked'}" data-skill="${guide ? 'despertar' : 3}" title="Despertar${a.name ? `: ${a.name}` : ''}"><span class="use">Usar</span><kbd>${guide ? 'T' : 'V'}</kbd><span class="name">${label}</span></button>`);
     }
     if (note) rows.push(`<div class="skill-note">${note}</div>`);
     this.rows.innerHTML = rows.join('');
+    this.list.classList.toggle('many', rows.length > 5); // 7 especiais do guia: linhas mais baixas
     this.rowEls = [...this.rows.querySelectorAll('.skill-row')];
   }
 

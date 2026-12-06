@@ -11,8 +11,13 @@ export class Input {
     this.move = { x: 0, y: 0 };
     this.lookDelta = { x: 0, y: 0 };
     this.zoomDelta = 0;
-    this.held = { jump: false, crouch: false, block: false };
-    this.pressed = { jump: false, crouch: false, dash: false, attack: false, skill: -1, equip: -1, race: false, armor: false, sense: false, form: false, king: false };
+    this.held = { jump: false, crouch: false, block: false, special: false, transform: false };
+    this.pressed = { jump: false, crouch: false, dash: false, attack: false, skill: -1, equip: -1, race: false, armor: false, sense: false, form: false, king: false, special: false, fatal: false, awaken: false };
+    // Guia V5.2: Especial (lê a direção), Transformar (toque/trás/segurar) e Fatal; cada fonte
+    // segura o botão até soltar
+    this.specialSources = new Set();
+    this.transformSources = new Set();
+    this.fruitMode = false; // fruta equipada: o direcional do controle vira Transformar/Fatal
     this.blockSources = new Set(); // teclado, mouse, botão de toque e controle
     this.sprint = true; // correr é o padrão (atualização 24; Prompt Mestre, seção 9); R alterna para caminhar
     this.stillTime = 0;
@@ -49,7 +54,9 @@ export class Input {
       if (c === 'KeyU') this.onToggleGlider();
       if (c === 'KeyJ' && !e.repeat) this.pressed.attack = true; // segurar não repete o M1
       if (c === 'KeyF') this.pressed.race = true;
-      if (c === 'KeyH') this.pressed.form = true; // forma híbrida (frutas de fera)
+      if (c === 'KeyH' || c === 'KeyT') this.setTransform('key', true); // Transformar (toque = despertar; trás = forma)
+      if (c === 'KeyI') this.setSpecial('key', true); // Especial (direção + I)
+      if (c === 'KeyO') this.pressed.fatal = true; // golpe fatal
       if (c === 'KeyG') this.pressed.armor = true;
       if (c === 'KeyH') this.pressed.sense = true;
       if (c === 'KeyY') this.pressed.king = true; // Haki do Rei: Pulso de Vontade (atualização 25)
@@ -68,13 +75,34 @@ export class Input {
       if (c === 'Space') this.held.jump = false;
       if (c === 'ControlLeft' || c === 'ControlRight') this.held.crouch = false;
       if (c === 'KeyK' || c === 'KeyQ') this.setBlock('key', false);
+      if (c === 'KeyH' || c === 'KeyT') this.setTransform('key', false);
+      if (c === 'KeyI') this.setSpecial('key', false);
     });
     window.addEventListener('blur', () => {
       this.keys.clear();
       this.held.jump = this.held.crouch = false;
       this.blockSources.clear();
       this.held.block = false;
+      this.specialSources.clear();
+      this.transformSources.clear();
+      this.held.special = this.held.transform = false;
     });
+  }
+
+  setSpecial(source, on) {
+    if (on && this.enabled) {
+      if (!this.specialSources.size) this.pressed.special = true;
+      this.specialSources.add(source);
+    } else this.specialSources.delete(source);
+    this.held.special = this.specialSources.size > 0;
+  }
+
+  setTransform(source, on) {
+    if (on && this.enabled) {
+      if (!this.transformSources.size) this.pressed.form = true;
+      this.transformSources.add(source);
+    } else this.transformSources.delete(source);
+    this.held.transform = this.transformSources.size > 0;
   }
 
   // Defender fica segurado enquanto qualquer fonte segura
@@ -226,7 +254,9 @@ export class Input {
     if (buttons.attack) hold(buttons.attack, () => (this.pressed.attack = true));
     if (buttons.race) hold(buttons.race, () => (this.pressed.race = true));
     if (buttons.armor) hold(buttons.armor, () => (this.pressed.armor = true));
-    if (buttons.form) hold(buttons.form, () => (this.pressed.form = true));
+    if (buttons.form) hold(buttons.form, () => this.setTransform('touch', true), () => this.setTransform('touch', false));
+    if (buttons.special) hold(buttons.special, () => this.setSpecial('touch', true), () => this.setSpecial('touch', false));
+    if (buttons.fatal) hold(buttons.fatal, () => (this.pressed.fatal = true));
     if (buttons.sense) hold(buttons.sense, () => (this.pressed.sense = true));
     if (buttons.king) hold(buttons.king, () => (this.pressed.king = true));
     (buttons.equip || []).forEach((el, i) => el && hold(el, () => (this.pressed.equip = i)));
@@ -238,7 +268,8 @@ export class Input {
         e.preventDefault();
         row.classList.add('down');
         setTimeout(() => row.classList.remove('down'), 160);
-        this.pressed.skill = Number(row.dataset.skill);
+        if (row.dataset.skill === 'despertar') this.pressed.awaken = true;
+        else this.pressed.skill = Number(row.dataset.skill);
       });
     }
     if (buttons.block) hold(buttons.block, () => this.setBlock('touch', true), () => this.setBlock('touch', false));
@@ -269,13 +300,20 @@ export class Input {
       if (edge(10)) this.toggleSprint();
       if (edge(2) || edge(7)) this.pressed.attack = true;
       if (edge(14)) this.pressed.skill = 0;
-      if (edge(12)) this.pressed.skill = 1;
       if (edge(15)) this.pressed.skill = 2;
-      if (edge(13)) this.pressed.skill = 3;
+      // fruta: cima = Fatal, baixo = Transformar; arma/estilo: habilidades 2 e 4
+      if (edge(12)) {
+        if (this.fruitMode) this.pressed.fatal = true;
+        else this.pressed.skill = 1;
+      }
+      if (edge(13) && !this.fruitMode) this.pressed.skill = 3;
       if (edge(4)) this.pressed.equip = 9; // LB: próximo item
       if (edge(8)) this.pressed.race = true; // Back: habilidade da raça
     }
     this.setBlock('pad', this.enabled && (btn(5) || btn(6)));
+    if (btn(3) !== !!this.padPrev[3]) this.setSpecial('pad', btn(3)); // Y: Especial
+    if (this.fruitMode && btn(13) !== !!this.padPrev[13]) this.setTransform('pad', btn(13));
+    else if (!this.fruitMode && this.transformSources.has('pad')) this.setTransform('pad', false);
     if (edge(9)) this.onPause();
     if (!btn(0) && this.padPrev[0]) this.held.jump = false;
     if (!btn(11) && this.padPrev[11]) this.held.crouch = false;
@@ -339,6 +377,12 @@ export class Input {
       equip: this.pressed.equip,
       racePressed: this.pressed.race,
       formPressed: this.pressed.form,
+      transformPressed: this.pressed.form,
+      transformHeld: this.held.transform,
+      specialPressed: this.pressed.special,
+      specialHeld: this.held.special,
+      fatalPressed: this.pressed.fatal,
+      awakenPressed: this.pressed.awaken,
       armorPressed: this.pressed.armor,
       sensePressed: this.pressed.sense,
       kingPressed: this.pressed.king,
@@ -351,6 +395,7 @@ export class Input {
     this.pressed.race = false;
     this.pressed.form = false;
     this.pressed.armor = this.pressed.sense = this.pressed.king = false;
+    this.pressed.special = this.pressed.fatal = this.pressed.awaken = false;
     return out;
   }
 
@@ -360,6 +405,10 @@ export class Input {
     this.pressed.jump = this.pressed.crouch = this.pressed.dash = this.pressed.attack = false;
     this.blockSources.clear();
     this.held.block = false;
+    this.specialSources.clear();
+    this.transformSources.clear();
+    this.held.special = this.held.transform = false;
+    this.pressed.special = this.pressed.fatal = this.pressed.awaken = this.pressed.form = false;
     this.touchMove.x = this.touchMove.y = 0;
   }
 }

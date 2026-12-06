@@ -121,7 +121,7 @@
       </div>
       <button data-btn id="btn-interact" class="interact hidden"><kbd>E</kbd><span id="interact-text">Falar</span></button>
 
-      <div class="keys" id="keys">WASD mover · Espaço pular (segure caindo para planar) · Clique/J atacar · Botão direito/K defender · F habilidade da raça · G Armadura · H Percepção · Y Pulso do Rei · 1–4 equipar · Z X C V habilidades · Shift esquiva · Ctrl agachar · R caminhar/correr · U asa-delta · E falar · B mochila · P personagem · L missões · M mapa · Esc pausa</div>
+      <div class="keys" id="keys">WASD mover · Espaço pular (segure caindo para planar) · Clique/J atacar · Botão direito/K defender · F habilidade da raça · G Armadura · H Percepção · I Especial (direção + I; segure = Segurar) · T Transformar (toque = despertar · trás + T = forma · segure = voltar) · O Fatal · Y Pulso do Rei · 1–4 equipar · Z X C V habilidades (lista: toque usa direto) · Shift esquiva · Ctrl agachar · R caminhar/correr · U asa-delta · E falar · B mochila · P personagem · L missões · M mapa · Esc pausa</div>
 
       <div class="pad">
         <button data-btn id="btn-sprint" class="act sprint hidden" data-icon="run" aria-label="Correr"></button>
@@ -129,10 +129,13 @@
         <button data-btn id="btn-dash" class="act dash" data-icon="dash" aria-label="Esquiva"></button>
         <button data-btn id="btn-jump" class="act jump" data-icon="jump" aria-label="Pular"></button>
         <button data-btn id="btn-block" class="act block" data-icon="shield" aria-label="Defender (segurar)"></button>
+        <!-- Guia V5.2: Especial lê a direção do analógico (segurar parado = Segurar) -->
+        <button data-btn id="btn-special" class="act special hidden" aria-label="Especial (direção + toque)"><span>Especial</span><i class="arrow"></i></button>
         <!-- botões secundários numa fileira só, embaixo dos ícones do topo (atualização 24) -->
         <div class="act-row" id="act-row">
           <button data-btn id="btn-race" class="act race hidden" data-icon="person" aria-label="Habilidade da raça"><span class="cdr"></span></button>
-          <button data-btn id="btn-form" class="act form hidden" aria-label="Forma híbrida"><span>Forma</span></button>
+          <button data-btn id="btn-form" class="act form hidden" aria-label="Transformar: toque = despertar · trás + toque = forma · segurar = voltar"><span>Transf.</span></button>
+          <button data-btn id="btn-fatal" class="act fatal hidden" aria-label="Golpe fatal"><span>Fatal</span></button>
           <button data-btn id="btn-armor" class="act will-btn armor hidden" aria-label="Vontade de Armadura (liga/desliga)">🛡</button>
           <button data-btn id="btn-sense" class="act will-btn sense hidden" aria-label="Vontade de Percepção (liga/desliga)">👁</button>
           <button data-btn id="btn-king" class="act will-btn king hidden" aria-label="Haki do Rei: Pulso de Vontade">👑<span class="cdr"></span></button>

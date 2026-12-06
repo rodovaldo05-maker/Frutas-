@@ -58,6 +58,9 @@ import { maxStamina, maxHealth, maxEnergy, POINTS_PER_LEVEL, damageMultipliers }
 import { computeDamage } from './combat/rules.js';
 import { FruitPowers } from './combat/powers.js';
 import { powersOf } from './fruits/powers.js';
+import { GUIDE, guidePowers, shapesOf } from './combat/guide/guideData.js';
+import { CommandReader, TransformReader, COMMANDS, CMD } from './combat/guide/commands.js';
+import { GuideResources, AWAKEN_GUIDE, FORM_GUIDE } from './combat/guide/resources.js';
 import { fruitStyle } from './combat/rules.js';
 import { FRUTOMotion } from './animation/fruto-motion.js';
 import { domainOf, addDomainXp, domainBonus } from './progression/domain.js';
@@ -302,6 +305,14 @@ async function boot() {
   let wingBurst = 0;
   let seaEvents = null; // eventos raros do Terceiro Mar (atualização 28)
   let form = null; // forma de fera ativa { id, shape, rig } (atualizações 13 e 21)
+  // Guia Mestre V5.2: Fúria e Poder, leitor do Especial e do Transformar, tempo da forma
+  const guideRes = new GuideResources();
+  const cmdReader = new CommandReader();
+  const tfReader = new TransformReader();
+  let formLeft = 0; // segundos restantes da forma (0 = sem limite, p.ex. forma ligada pelo teste)
+  let formTotal = 0;
+  let transition = null; // { shape, t (ticks), cost }
+  let safeLand = false; // a forma acabou no ar: pouso sem dano de queda
   // números da forma + marcos de transformação da sincronia (atualização 23)
   function formModsNow() {
     const fm = formMods(form?.id, form?.shape);
@@ -463,6 +474,7 @@ async function boot() {
           audio.play(d.landed ? 'impacto' : 'base', d.landed ? 'acerto' : 'swing', a.heavy ? 1 : 0.55 + a.m1 * 0.08);
           if (d.landed) shake = Math.max(shake, [0.08, 0.1, 0.14, 0.22][a.m1 - 1]);
           if (d.landed && a.m1 === 4) goal('combo');
+          if (d.landed && a.m1 === 4) guideRes.onComboDone(powers.awakened); // Poder: combo concluído
           if (d.landed && a.heavy) vibrate(30);
           break;
         }
@@ -487,6 +499,7 @@ async function boot() {
             break;
           }
           floats.add(at, String(d.damage), d.attack.heavy ? 'forte' : 'dano');
+          guideRes.onPhysicalHit(); // Fúria: golpe físico que acertou
           // soco com a fruta equipada: contato do laboratório na cor da fruta
           if (save.equipped === 'fruta' && eatenFruit() && !d.attack.id?.startsWith('espada') && !d.attack.m1) lab.punch(eatenFruit().id, at, { x: Math.sin(ctl.yaw), y: 0, z: Math.cos(ctl.yaw) }, d.attack.heavy ? 2 : 0);
           // faíscas do golpe (espada na cor do fio, soco em tom claro)
@@ -542,6 +555,7 @@ async function boot() {
           break;
         case 'perfect':
           raceSys.onDefend();
+          guideRes.onParry(powers.awakened); // aparada: Fúria e Poder
           if (haki?.kind === 'armamento' && vontade.armor && haki.xp < 40) {
             haki.blocks += 1;
             haki.xp += 3;
@@ -570,6 +584,11 @@ async function boot() {
           // raio natural na meditação da fruta não quebra a concentração (algumas frutas até ganham bônus)
           if (haki && (haki.kind === 'meditacao' || haki.kind === 'desafio' || (haki.kind === 'cultivo' && d.source !== 'raio'))) endHaki('Concentração quebrada pelo golpe.');
           floats.add(head, `−${d.damage}`, 'jogador');
+          guideRes.onHurt(); // Fúria: apanhou
+          if (transition) {
+            transition = null;
+            hud.toast('Transformação interrompida!', 'bad');
+          }
           vibrate(d.damage >= 20 ? 60 : 25);
           audio.play('impacto', 'acerto', 0.5);
           shake = Math.max(shake, 0.18);
@@ -798,10 +817,12 @@ async function boot() {
       $('btn-form').classList.remove('on', 'full');
       $('btn-form').querySelector('span').textContent = 'Forma';
       cam.sizeMult = 1;
+      formLeft = formTotal = 0;
       if (had && !quiet) {
         hud.toast('Forma humana');
         fx.burst({ x: ctl.pos.x, y: ctl.pos.y + 1.5, z: ctl.pos.z }, f?.color ?? '#ffffff', { count: 14, speed: 3, up: 2 });
       }
+      if (had) refreshFruitPowers();
       return;
     }
     // Besta híbrida (0.27.7): o corpo do personagem fica igual, no mesmo tamanho; só ganha os
@@ -825,6 +846,113 @@ async function boot() {
     $('btn-form').querySelector('span').textContent = shape === 'completa' ? 'Completa' : 'Híbrida';
     cam.sizeMult = shape === 'completa' ? 1.45 : light ? 1 : 1.12;
     applyStatus();
+    refreshFruitPowers(); // os 7 especiais da forma (dragões híbridos usam os da humana)
+  }
+  // ===== Guia V5.2: Transformar =====
+  // toque neutro = despertar (100 de Poder, 20 s, +10% nos especiais)
+  function guideAwaken() {
+    const f = eatenFruit();
+    if (!f) return;
+    if (powers.awakened) return hud.toast(`Despertar ativo: ${Math.ceil(powers.awakenLeft ?? 0)} s`);
+    const lv = domainOf(save, f.id).level;
+    const st = awakenState(save, f.id, lv);
+    if (st === 'prova') return hud.toast(`Prova do Despertar: acerte ${AWAKEN.trialHits} habilidades da fruta em inimigos (${trialProgress(save, f.id)}/${AWAKEN.trialHits}).`);
+    if (st !== 'liberado') return hud.toast(`Despertar: maestria ${AWAKEN.level} da fruta.`);
+    if (!guideRes.spendPower(AWAKEN_GUIDE.cost)) return hud.toast(`Despertar: precisa de ${AWAKEN_GUIDE.cost} de Poder (${Math.floor(guideRes.power)}/${AWAKEN_GUIDE.cost}).`);
+    powers.startAwaken(AWAKEN_GUIDE.time / (powers.awakenDrain ?? 1)); // maestria 851+: dura mais
+  }
+  // trás + Transformar = forma (híbrida 50 de Fúria, completa 100; transição de 39 ticks)
+  function guideForm() {
+    const f = eatenFruit();
+    if (!f || transition) return;
+    if (!hasForm(f.id)) return hud.toast('Esta fruta não tem forma de fera.');
+    const lv = domainOf(save, f.id).level;
+    const hybrid = !GUIDE[f.id] || shapesOf(f.id).includes('hibrida');
+    const next = !form ? (hybrid ? 'hibrida' : 'completa') : form.shape === 'hibrida' ? 'completa' : null;
+    if (!next) return hud.toast('Já está na forma completa. Segure Transformar para voltar.');
+    const why = formBlock(f.id, lv, next);
+    if (why) return hud.toast(why);
+    const cost = FORM_GUIDE[next].cost;
+    if (guideRes.fury < cost) return hud.toast(`${next === 'completa' ? 'Forma completa' : 'Forma híbrida'}: precisa de ${cost} de Fúria (${Math.floor(guideRes.fury)}/${cost}).`);
+    if (!['ground', 'air', 'glide'].includes(ctl.state)) return hud.toast('Transforme-se em terra ou no ar.');
+    transition = { shape: next, t: 0, cost };
+    fx.ring(ctl.pos, f.color, next === 'completa' ? 3.2 : 2.4, FORM_GUIDE.transition / 60);
+    fx.burst({ x: ctl.pos.x, y: ctl.pos.y + 1.2, z: ctl.pos.z }, f.color, { count: 12, speed: 2, up: 3 });
+  }
+  // fim da forma (tempo ou segurar Transformar): no ar, o pouso não dá dano de queda
+  function endForm(timeout) {
+    if (!form) return;
+    const air = !['ground', 'swim', 'dive', 'boat'].includes(ctl.state);
+    setForm(null, true);
+    if (air) safeLand = true;
+    hud.toast(timeout ? 'A forma acabou: de volta à forma humana.' : 'Forma humana');
+  }
+  // um passo (60 Hz) do Especial e do Transformar
+  function guideStep(inp, dt) {
+    const f = eatenFruit();
+    const fruitOn = save.equipped === 'fruta' && !!f;
+    input.fruitMode = fruitOn;
+    // alvo de referência para frente/trás: o inimigo vivo mais perto (até 16 m)
+    let ref = null;
+    let bd = 16;
+    for (const t of arena.targets) {
+      if (!t.alive || !t.hostile || Math.abs(t.pos.y - ctl.pos.y) > 5) continue;
+      const d = Math.hypot(t.pos.x - ctl.pos.x, t.pos.z - ctl.pos.z);
+      if (d < bd && d > 0.01) {
+        bd = d;
+        ref = { x: (t.pos.x - ctl.pos.x) / d, z: (t.pos.z - ctl.pos.z) / d };
+      }
+    }
+    const airborne = ctl.state === 'air' || ctl.state === 'glide';
+    const free = ctl.busyT <= 0 && ctl.stunned <= 0 && !ctl.dash && !combat.runner.busy && !ctl.guarding && ctl.faint <= 0 && !transition;
+    const canAct = free && (ctl.state === 'ground' || airborne);
+    if (fruitOn) {
+      cmdReader.step(inp, { ref, airborne });
+      const buf = cmdReader.peek();
+      if (buf) {
+        const slot = COMMANDS.indexOf(buf.cmd);
+        const why = powers.blocked(slot, canAct);
+        if (why !== 'agora não') {
+          cmdReader.consumeBuffer();
+          if (buf.cancelJump && ctl.state === 'air' && ctl.vel.y > 0) ctl.vel.y = 0; // cima: o pulo vira o golpe
+          powers.cast(slot, arena.targets, canAct);
+        }
+      }
+      cmdReader.age();
+    } else cmdReader.reset();
+    // Transformar (com a fruta comida, qualquer item equipado): "trás" é puxar o analógico
+    // para baixo (relativo à câmera), um modificador que não depende de onde está o alvo
+    const dir = inp.moveY <= -CMD.DEAD ? -1 : 0;
+    const act = f ? tfReader.step(inp.transformPressed, inp.transformHeld, dir) : null;
+    if (act === 'despertar') guideAwaken();
+    else if (act === 'forma') guideForm();
+    else if (act === 'humana') {
+      if (transition) transition = null;
+      else if (form) endForm(false);
+    }
+    if (inp.awakenPressed) guideAwaken();
+    if (transition) {
+      transition.t += 1;
+      ctl.attackLock = Math.max(ctl.attackLock, 0.05);
+      if (transition.t >= FORM_GUIDE.transition) {
+        const tr = transition;
+        transition = null;
+        if (eatenFruit() && guideRes.spendFury(tr.cost)) {
+          setForm(tr.shape);
+          formLeft = formTotal = FORM_GUIDE[tr.shape].time;
+        }
+      }
+    }
+    if (form && formLeft > 0) {
+      formLeft -= dt;
+      if (formLeft <= 0) endForm(true);
+    }
+    if (safeLand) {
+      ctl.peakY = ctl.pos.y;
+      if (!['air', 'glide'].includes(ctl.state)) safeLand = false;
+    }
+    guideRes.update(dt, false);
+    return canAct;
   }
   function toggleForm(off = false) {
     const f = eatenFruit();
@@ -1404,15 +1532,22 @@ async function boot() {
           }
           break;
         case 'heal': floats.add({ x: p.x, y: p.y + 2.4, z: p.z }, `+${d.amount}`, 'info'); break;
+        case 'confirm': guideRes.onSpecialConfirmed(powers.awakened); break; // Poder +5 por execução
+        case 'counter':
+          floats.add({ x: p.x, y: p.y + 2.6, z: p.z }, 'Contra!', 'perfeita');
+          guideRes.onParry(powers.awakened);
+          shake = Math.max(shake, 0.18);
+          audio.play('base', 'wing', 1);
+          break;
         case 'awaken': {
           const f = eatenFruit();
           const nome = FRUIT[f?.id]?.despertar?.nome ?? 'Despertar';
           if (d.on) {
-            hud.toast(`Despertar: ${nome}! +30% de dano e recargas mais rápidas (gasta energia)`, 'gold');
+            hud.toast(d.timed ? `Despertar: ${nome}! +10% de dano nos especiais por ${Math.round(powers.awakenTotal ?? AWAKEN_GUIDE.time)} s` : `Despertar: ${nome}! +30% de dano e recargas mais rápidas (gasta energia)`, 'gold');
             fx.burst({ x: p.x, y: p.y + 1.5, z: p.z }, f?.color ?? '#ffd36b', { count: 30, speed: 6, up: 4 });
             fx.ring(p, f?.color ?? '#ffd36b', 4, 0.6);
             audio.play('base', 'wing', 1);
-          } else hud.toast(d.empty ? 'Despertar terminou: sem energia.' : 'Despertar desligado.');
+          } else hud.toast(d.timeout ? 'Despertar terminou.' : d.empty ? 'Despertar terminou: sem energia.' : 'Despertar desligado.');
           playerTint = null;
           break;
         }
@@ -1470,7 +1605,11 @@ async function boot() {
       return powers.busy || blade.busy || art?.busy;
     },
     wallBlocks: (a) => powers.wallBlocks(a),
+    counter: (a) => powers.tryCounter(a), // postura de contragolpe do guia
   };
+  powers.awakenMult = AWAKEN_GUIDE.damage; // despertar do guia: +10% nos especiais
+  powers.awakenCd = 1;
+  powers.reach = () => combat.formReach();
   const profBudget = new Map();
   function grantProf(xp, key, hostile, foe) {
     let amount = xp;
@@ -1562,18 +1701,37 @@ async function boot() {
     skillBar.setEnergyVisible(!!f);
     const awk = f ? { state: awakenState(save, f.id, level), name: FRUIT[f.id]?.despertar?.nome ?? 'Despertar', hits: trialProgress(save, f.id), total: AWAKEN.trialHits } : null;
     // lista de habilidades do slot equipado (fruta, arma ou estilo)
-    if (fruitOn) skillBar.setSkills({ title: f.name, color: f.color, powers: powers.powers, domainLevel: level, awaken: awk });
+    if (fruitOn) skillBar.setSkills({ title: form ? `${f.name} · ${form.shape === 'completa' ? 'Completa' : 'Híbrida'}` : f.name, color: f.color, powers: powers.powers, domainLevel: level, awaken: awk });
     else if (swordOn) skillBar.setSkills({ title: w.nome, color: w.cor, powers: blade.powers, domainLevel: prof, lockLabel: 'Prof.', awaken: false });
     else skillBar.setSkills({ title: st.nome, color: st.cor, powers: art.powers, domainLevel: stLv, lockLabel: 'Maest.', awaken: false });
     // botão da forma híbrida: só com fruta de fera
-    $('btn-form').classList.toggle('hidden', !hasForm(f?.id));
-    if (f) $('btn-form').style.setProperty('--fc', f.color);
+    // Transformar: com qualquer fruta (toque = despertar; trás + toque = forma das frutas de fera)
+    $('btn-form').classList.toggle('hidden', !f);
+    $('btn-special').classList.toggle('hidden', !fruitOn);
+    $('btn-fatal').classList.toggle('hidden', !f);
+    if (f) {
+      $('btn-form').style.setProperty('--fc', f.color);
+      $('btn-special').style.setProperty('--fc', f.color);
+    }
+  }
+  // 7 especiais do guia na forma atual (frutas fora do guia usam os 3 poderes antigos)
+  function fruitPowersFor(f) {
+    if (!GUIDE[f.id]) return powersOf(f);
+    return guidePowers(f, form && form.id === f.id ? form.shape : null, { has: (c) => !!FRUTOMotion.clips[c] });
+  }
+  function refreshFruitPowers() {
+    const f = eatenFruit();
+    if (!f) return;
+    powers.setFruit(f, fruitPowersFor(f), domainOf(save, f.id).level);
+    refreshEquip();
   }
   const setupPowers = () => {
     const f = eatenFruit();
     const level = f ? domainOf(save, f.id).level : 1;
-    powers.setFruit(f, f ? powersOf(f) : [], level);
+    powers.setFruit(f, f ? fruitPowersFor(f) : [], level);
     if ((f?.id ?? null) !== lastEaten) {
+      guideRes.reset();
+      cmdReader.reset();
       lastEaten = f?.id ?? null;
       if (f) save.equipped = 'fruta';
     }
@@ -2694,7 +2852,7 @@ async function boot() {
     canvas: $('game'),
     touchRoot: $('touch'),
     stick: { base: $('stick'), knob: $('stick').firstElementChild },
-    buttons: { king: $('btn-king'), form: $('btn-form'), jump: $('btn-jump'), dash: $('btn-dash'), crouch: $('btn-crouch'), sprint: $('btn-sprint'), menu: $('btn-menu'), glider: $('btn-glider'), attack: $('btn-attack'), block: $('btn-block'), race: $('btn-race'), armor: $('btn-armor'), sense: $('btn-sense'), equip: [$('eq-1'), $('eq-2'), $('eq-3'), $('eq-4')], skillRows: $('skill-rows') },
+    buttons: { king: $('btn-king'), form: $('btn-form'), special: $('btn-special'), fatal: $('btn-fatal'), jump: $('btn-jump'), dash: $('btn-dash'), crouch: $('btn-crouch'), sprint: $('btn-sprint'), menu: $('btn-menu'), glider: $('btn-glider'), attack: $('btn-attack'), block: $('btn-block'), race: $('btn-race'), armor: $('btn-armor'), sense: $('btn-sense'), equip: [$('eq-1'), $('eq-2'), $('eq-3'), $('eq-4')], skillRows: $('skill-rows') },
   });
   input.onToggleGlider = () => {
     settings.gliderOn = !settings.gliderOn;
@@ -3092,6 +3250,7 @@ async function boot() {
         inp.attackPressed = false;
         inp.skill = -1;
         inp.jumpPressed = inp.dashPressed = false;
+        inp.specialPressed = inp.specialHeld = inp.fatalPressed = false;
       }
       gatherWorld.update(dt, ocean);
       // meditação e desafio da vontade (atualização 25): sentado, respirando no ritmo
@@ -3102,6 +3261,7 @@ async function boot() {
         inp.attackPressed = inp.jumpPressed = inp.jump = inp.dashPressed = inp.block = false;
         inp.skill = -1;
         inp.racePressed = inp.formPressed = false;
+        inp.specialPressed = inp.specialHeld = inp.transformPressed = inp.transformHeld = inp.fatalPressed = inp.awakenPressed = false;
         if (moved && !(haki.kind === 'cultivo' && haki.lift >= 0)) endHaki(haki.kind === 'desafio' ? 'Desafio abandonado.' : 'Meditação interrompida.');
         else {
           if (tap) hakiTap();
@@ -3116,6 +3276,7 @@ async function boot() {
         inp.attackPressed = inp.jumpPressed = inp.jump = inp.dashPressed = inp.block = false;
         inp.skill = -1;
         inp.racePressed = inp.formPressed = false;
+        inp.specialPressed = inp.specialHeld = inp.transformPressed = inp.transformHeld = inp.fatalPressed = inp.awakenPressed = false;
         if (moved) endWorkout('Treino interrompido.');
         else {
           if (wantsRep) workoutRep();
@@ -3130,11 +3291,12 @@ async function boot() {
         inp.racePressed = false;
         inp.dashPressed = false;
         inp.block = false;
+        inp.specialPressed = inp.specialHeld = inp.fatalPressed = false;
       }
       combat.update(dt, inp, arena.targets);
       if (inp.equip >= 0) equip(inp.equip);
       if (inp.racePressed) raceSys.activate({ targets: arena.targets, powers, fx });
-      if (inp.formPressed) toggleForm();
+      const guideCan = guideStep(inp, dt); // Guia V5.2: Especial por direção e Transformar
       // vida por segundo: Fênix híbrida e Maré Viva (na água)
       {
         const regen = formModsNow().regen + ((ctl.state === 'swim' || ctl.state === 'dive') ? raceSys.mods.waterRegen : 0);
@@ -3144,7 +3306,8 @@ async function boot() {
       ctl.stamina.regenMult = baseRegen * (ctl.lastDamage > 5 ? raceSys.mods.staminaRegenCalm : 1) * (raceSys.adapt > 0 ? 1.5 : 1);
       const canCast = combat.canFight() && !combat.runner.busy && !ctl.guarding;
       if (inp.skill >= 0) {
-        if (save.equipped === 'fruta') {
+        if (save.equipped === 'fruta' && powers.powers[0]?.guide) powers.cast(inp.skill, arena.targets, guideCan); // linha da lista: especial direto
+        else if (save.equipped === 'fruta') {
           if (inp.skill === 3) {
             const f = eatenFruit();
             const lv = f ? domainOf(save, f.id).level : 1;
@@ -3157,7 +3320,7 @@ async function boot() {
           if (inp.skill < 3) blade.cast(inp.skill, arena.targets, canCast);
         } else art.cast(inp.skill, arena.targets, canCast);
       }
-      powers.update(dt, arena.targets, combat.canFight());
+      powers.update(dt, arena.targets, powers.powers[0]?.guide ? guideCan || ctl.state === 'ground' : combat.canFight());
       blade.update(dt, arena.targets, combat.canFight());
       art.update(dt, arena.targets, combat.canFight());
       if (inp.armorPressed) vontade.toggle('armor');
@@ -3728,6 +3891,12 @@ async function boot() {
     motion: FRUTOMotion,
     animator,
     toggleForm: (off) => toggleForm(off),
+    guide: {
+      get res() { return guideRes; },
+      get formLeft() { return formLeft; },
+      get transition() { return transition; },
+      cmdReader,
+    },
     spawnWreck: () => spawnWreck(),
     islandEvents,
     thirdEvents,

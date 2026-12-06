@@ -158,6 +158,8 @@ export class PlayerCombat {
       this.onEvent('senseDodge', { source, life, left: this.vontade.dodgesLeft });
       return { result: 'dodge' };
     }
+    // postura de contragolpe (Guia V5.2): o golpe é anulado e devolvido
+    if (this.powers?.counter?.(attacker)) return { result: 'dodge' };
     // muralha de gelo ativa: segura golpes que vêm de frente
     if (this.powers?.wallBlocks(attacker)) {
       this.onEvent('wall', { source, life });

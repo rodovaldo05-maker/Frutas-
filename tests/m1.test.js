@@ -29,20 +29,20 @@ const tapWhenAllowed = (t, r) => {
   if (!c || c.tm.duration - c.t <= M1_RULES.bufferFrames / FPS) r.press();
 };
 
-describe('teste 1: exatamente 16 frutas', () => {
-  it('o registro tem as 16 frutas oficiais, sem extras', () => {
+describe('teste 1: exatamente 22 frutas', () => {
+  it('o registro tem as 22 frutas oficiais, sem extras', () => {
     const ids = catalog.fruits.map((f) => f.id);
-    expect(ids.length).toBe(16);
+    expect(ids.length).toBe(22);
     expect([...ids].sort()).toEqual([...FRUITS].sort());
     expect(Object.keys(CATALOG).sort()).toEqual([...FRUITS].sort());
     expect(SHAPE_IDS.length).toBe(16);
   });
 });
 
-describe('teste 2: 4 M1 por fruta, 64 IDs exclusivos', () => {
-  it('64 fichas, nomes do catálogo, IDs únicos', () => {
-    expect(M1_IDS.length).toBe(64);
-    expect(new Set(M1_IDS).size).toBe(64);
+describe('teste 2: 4 M1 por fruta, 88 IDs exclusivos', () => {
+  it('88 fichas, nomes do catálogo, IDs únicos', () => {
+    expect(M1_IDS.length).toBe(88);
+    expect(new Set(M1_IDS).size).toBe(88);
     for (const f of FRUITS) {
       const recs = m1Of(f);
       expect(recs.map((r) => r.passo)).toEqual([1, 2, 3, 4]);
@@ -92,7 +92,7 @@ describe('teste 2: 4 M1 por fruta, 64 IDs exclusivos', () => {
     expect(m1Of('tormenta').map((r) => r.hitstop)).toEqual([3, 4, 5, 7]);
   });
 
-  it('os 64 clipes (e as variantes híbridas das frutas de fera) existem na animação', () => {
+  it('os 88 clipes (e as variantes híbridas das frutas de fera) existem na animação', () => {
     let hybrids = 0;
     for (const id of M1_IDS) {
       const r = M1[id];
@@ -110,7 +110,7 @@ describe('teste 2: 4 M1 por fruta, 64 IDs exclusivos', () => {
         hybrids++;
       }
     }
-    expect(hybrids).toBe(24);
+    expect(hybrids).toBe(32);
     // golpes de perna guiam o tornozelo
     expect(FRUTOMotion.clips.brasa_m1_3.kick.side).toBe('D');
     expect(FRUTOMotion.clips.geada_m1_3.kick).toBeTruthy();
@@ -317,7 +317,8 @@ describe('teste 5: impacto sincronizado em 30 e 60 FPS', () => {
 
 describe('teste 7: habilidades especiais e controles preservados', () => {
   it('as 3 habilidades de cada fruta continuam com os próprios clipes, separadas do M1', () => {
-    for (const f of catalog.fruits) {
+    // as frutas novas usam os especiais do guia; as 16 antigas mantêm as 3 habilidades
+    for (const f of catalog.fruits.filter((x) => SHAPE_IDS.includes(x.id))) {
       const ps = powersOf(f);
       expect(ps.length).toBe(3);
       for (const p of ps) {

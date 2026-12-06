@@ -450,7 +450,7 @@ const expansionChibiCrowns = [
  }
 
  function buildFruitSolid(fruit,profile){
-  if(fruit>=12)return mythicalSolid(fruit,profile);
+  if(fruit>=12&&fruit<=15)return mythicalSolid(fruit,profile);
   const n=fruitGrid,mid=fruitHalfGrid,solid=new Uint8Array(n*n*n);
   const {width,face,mark}=fruitDesigns[fruit];
   const at=(x,y,z)=>(x+mid)+n*((y+mid)+n*(z+mid));
@@ -610,6 +610,42 @@ const expansionChibiCrowns = [
   const curve=Math.hypot(u+.027,.84*d)+.078*y;
   return Math.abs(curve-.168)<.023||Math.abs(u-.38*y)<.018?tint:5;
  }
+ // ===== Frutas novas (16–21): Magma, Tigre Branco, Lunar, Yete, Guardião, Cavalo Demônio =====
+ // Mesma casca voxel com rosto das clássicas; paleta, marca e coroa próprias (folhas de ícone).
+ palettes.push(
+  ['#4a1e14','#7a3324','#a24c30','#ff7a1e','#ffb060','#3a1a10','#6a4028','#6a8a40','#1a0a08','#fff0c0','#ff8a3a','#ffc060','#c04010','#a0b060'],
+  ['#4a4448','#eee8e0','#ffffff','#e0b040','#fff4dc','#8a7040','#6a4c30','#6a9a50','#1a1418','#fffbe8','#f0b0b0','#ffd870','#8a6a20','#a8c880'],
+  ['#4a3478','#8a6ac8','#b89cff','#ffd56a','#eadcff','#6a4a90','#6a4c30','#6a9a50','#1e1230','#fff8ff','#d8a0d8','#fff0a0','#a07a30','#a8c880'],
+  ['#5a8ab8','#dceaf8','#ffffff','#5ac8ff','#f0fbff','#6a8ab0','#6a4c30','#7ac0e8','#14284a','#ffffff','#a8d0f0','#c0f0ff','#2a78c0','#c8f0ff'],
+  ['#4a2e16','#7a4a22','#a06a34','#3aff8a','#e8f0c0','#5a3418','#5a3418','#5ab43a','#1a1008','#f4fff0','#c08850','#9aff9a','#3a2010','#9ae85a'],
+  ['#14204a','#2a4a9a','#4a7ad8','#3ad8ff','#c8f4ff','#1a2a5a','#3a3048','#3a90b0','#06081a','#e8ffff','#6ab0ff','#9af0ff','#1a3a7a','#7ad0e0']
+ );
+ fruitNames.push('Magma','Tigre Branco','Lunar','Yete','Guardião','Cavalo Demônio');
+ fruitDesigns[16]={width:11,face:'impish',mark:'flame'};
+ fruitDesigns[17]={width:11,face:'wolf',mark:'fur'};
+ fruitDesigns[18]={width:10,face:'sleepy',mark:'moon'};
+ fruitDesigns[19]={width:12,face:'gentle',mark:'frost'};
+ fruitDesigns[20]={width:11,face:'curious',mark:'seam'};
+ fruitDesigns[21]={width:11,face:'alert',mark:'flame'};
+ crowns[16]=[ // Magma: blocos de rocha no topo e escorridos de magma pelos flancos
+  [-8,-4,7,9,-4,2,13],[3,7,7,9,-1,4,13],[-5,-3,8,10,3,5,4],[-2,0,9,10,-6,-3,12],
+  [-11,-11,-3,4,-3,3,4],[11,11,-4,3,-3,3,4],[-11,-11,-5,-4,-1,1,12],[11,11,-6,-5,-1,1,12]];
+ crowns[17]=[ // Tigre Branco: orelhas de gato, joia dourada na testa
+  [-10,-6,8,11,-2,2,1],[6,10,8,11,-2,2,1],[-9,-7,9,10,3,3,11],[7,9,9,10,3,3,11],
+  [-1,1,4,6,10,11,4],[0,0,7,7,10,11,12]];
+ crowns[18]=[ // Lunar: crescente sobre a fruta e anel de órbita
+  [-7,-5,9,12,-1,1,12],[-5,-3,12,14,-1,1,12],[-3,-1,14,14,-1,1,12],[-8,-7,8,9,-1,1,12],
+  [-14,-12,-1,0,-3,3,4],[12,14,-1,0,-3,3,4],[-13,-12,1,2,-1,1,12],[12,13,-3,-2,-1,1,12]];
+ crowns[19]=[ // Yete: chifres de gelo e gorro de neve
+  [-11,-8,5,9,-2,1,4],[-12,-11,9,13,-2,0,12],[8,11,5,9,-2,1,4],[11,12,9,13,-2,0,12],
+  [-6,2,8,9,-6,3,10],[-1,1,2,4,10,11,4]];
+ crowns[20]=[ // Guardião: galhos, folhas e esmeralda na testa
+  [-9,-8,7,12,-1,1,13],[-11,-9,11,12,-1,1,13],[8,9,7,12,-1,1,13],[9,11,11,12,-1,1,13],
+  [-13,-10,12,14,-2,2,8],[10,13,12,14,-2,2,8],[-4,-2,9,11,-4,-2,8],[-1,1,3,5,10,11,4]];
+ crowns[21]=[ // Cavalo Demônio: chifres de chama azul e espinhos laterais
+  [-8,-6,7,11,-3,0,4],[-7,-6,11,14,-3,-1,12],[6,8,7,11,-3,0,4],[6,7,11,14,-3,-1,12],
+  [-12,-11,-1,3,-2,2,13],[11,12,-1,3,-2,2,13],[-12,-12,0,2,-1,1,4],[12,12,0,2,-1,1,4]];
+ for(let i=0;i<6;i++)seedBeds.push(seedBeds[[1,4,5,2,10,3][i]]);
  // Greedy meshing emits only exposed rectangles. Cut faces use the original solid
  // and a fixed seed pattern, so the remaining skin never moves between bites.
  function fruitGeometry(T,fruit,profile,bite){
@@ -652,7 +688,7 @@ const expansionChibiCrowns = [
  const fruitMats=new Map();
  function fruit(T,index,profile=0){
   const root=new T.Group();root.name=fruitNames[index];
-  if(!fruitMats.has(index))fruitMats.set(index,new T.MeshStandardMaterial({vertexColors:true,roughness:[.49,.54,.47,.58,.70,.54,.48,.42,.54,.56,.73,.50,.55,.43,.40,.39][index],metalness:[.14,.025,.05,.045,.015,.045,.025,.065,.02,.03,.01,.09,.065,.05,.11,.15][index]}));
+  if(!fruitMats.has(index))fruitMats.set(index,new T.MeshStandardMaterial({vertexColors:true,roughness:[.49,.54,.47,.58,.70,.54,.48,.42,.54,.56,.73,.50,.55,.43,.40,.39,.62,.5,.42,.52,.66,.45][index]??.5,metalness:[.14,.025,.05,.045,.015,.045,.025,.065,.02,.03,.01,.09,.065,.05,.11,.15,.08,.06,.12,.03,.02,.12][index]??.05}));
   const mesh=new T.Mesh(fruitGeometry(T,index,profile,0),fruitMats.get(index));mesh.name='Casca_e_polpa';mesh.castShadow=true;root.add(mesh);
   root.userData.bites=0;root.userData.fruitIndex=index;
   root.userData.setState=(state,level=profile)=>{profile=level;root.userData.bites=state;mesh.visible=state<3;if(state<3)mesh.geometry=fruitGeometry(T,index,level,state);};

@@ -5,7 +5,8 @@ import { RaceSystem } from '../src/races/raceSystem.js';
 import { AWAKEN, awakenState, trialHit, normalizeAwaken, trialProgress } from '../src/fruits/awakening.js';
 import { FruitPowers } from '../src/combat/powers.js';
 import { powersOf } from '../src/fruits/powers.js';
-import { FORMS, FORM_IDS, FORM_UNLOCK, COMPLETE_UNLOCK, formBlock, formMods, nextShape, createFormRig, showForm, disposeFormRig, poseIdFor, animateFormRig } from '../src/transformations/forms.js';
+import { hasKitForm, createKitForm } from '../src/transformations/kitForms.js';
+import { FORMS, FORM_IDS, LAB_FORM_IDS, FORM_UNLOCK, COMPLETE_UNLOCK, formBlock, formMods, nextShape, createFormRig, showForm, disposeFormRig, poseIdFor, animateFormRig } from '../src/transformations/forms.js';
 import { migrate, newSave } from '../src/saves/saveSystem.js';
 import { makeSim } from './helpers/sim.js';
 import { MOVE } from '../src/movement/config.js';
@@ -139,7 +140,7 @@ describe('despertar das frutas', () => {
 
 describe('formas híbridas', () => {
   it('só frutas de fera e a partir da maestria 191', () => {
-    expect(FORM_IDS.sort()).toEqual(['besta', 'falcao', 'fenix', 'lobo', 'ocidental', 'oriental']);
+    expect([...FORM_IDS].sort()).toEqual(['besta', 'cavalo', 'falcao', 'fenix', 'guardiao', 'lobo', 'ocidental', 'oriental', 'tigre', 'yete']);
     expect(formBlock('brasa', 80)).toMatch(/fera/);
     expect(formBlock('lobo', FORM_UNLOCK - 1)).toMatch(/maestria/);
     expect(formBlock('lobo', FORM_UNLOCK)).toBeNull();
@@ -158,7 +159,7 @@ describe('formas híbridas', () => {
     expect(nextShape('completa', 800)).toBeNull();
     expect(formMods('lobo', 'completa').speed).toBeGreaterThan(formMods('lobo').speed);
     expect(formMods('besta', 'completa').mitigation).toBeGreaterThan(formMods('besta').mitigation);
-    expect(Object.keys(FORMS)).toHaveLength(6);
+    expect(Object.keys(FORMS)).toHaveLength(10);
   });
 
   it('os 12 corpos do laboratório montam, animam e trocam com o humano sem sobrar nada', () => {
@@ -167,11 +168,13 @@ describe('formas híbridas', () => {
     body.root.add(human);
     for (const id of FORM_IDS) {
       for (const shape of ['hibrida', 'completa']) {
+        if (hasKitForm(id, shape)) continue; // peças sobre o corpo: teste próprio abaixo
         const rig = createFormRig(id, shape, 2);
         expect(Object.keys(rig.joints).length).toBeGreaterThan(15);
         showForm(body, rig);
         expect(human.visible).toBe(false);
         for (const clip of ['idle', `${id}_m1_1`, `${id}_m1_4`]) {
+          if (!LAB_FORM_IDS.includes(id) && clip !== 'idle') continue;
           const r = animateFormRig(rig, { dt: 1 / 60, clock: 1, state: 'ground', speed: 3, maxSpeed: 6, action: clip === 'idle' ? null : { clip, t: 0.12 }, air: 0 });
           expect(r.id).not.toBe(undefined);
           rig.root.traverse((o) => {
@@ -186,13 +189,44 @@ describe('formas híbridas', () => {
     }
   });
 
+  it('frutas novas: peças sobre o corpo do personagem, pintura e tamanho voltam ao sair', () => {
+    for (const [id, shape] of [['tigre', 'hibrida'], ['cavalo', 'hibrida'], ['yete', 'completa'], ['guardiao', 'completa']]) {
+      expect(hasKitForm(id, shape)).toBe(true);
+      const joints = {};
+      const meshes = {};
+      const root = new THREE.Group();
+      for (const j of ['cintura', 'tronco', 'cabeca', 'ombro_E', 'ombro_D', 'braco_E', 'braco_D', 'antebraco_E', 'antebraco_D', 'mao_E', 'mao_D', 'coxa_E', 'coxa_D', 'canela_E', 'canela_D', 'pe_E', 'pe_D']) {
+        joints[j] = new THREE.Group();
+        root.add(joints[j]);
+        meshes[j] = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+        joints[j].add(meshes[j]);
+      }
+      const hat = new THREE.Mesh(new THREE.BoxGeometry(), new THREE.MeshStandardMaterial());
+      joints.cabeca.add(hat);
+      const mat = meshes.tronco.material;
+      const count = () => { let n = 0; root.traverse(() => n++); return n; };
+      const n0 = count();
+      const rig = createKitForm({ root, joints, meshes }, id, shape);
+      expect(rig.light).toBe(true);
+      expect(count()).toBeGreaterThan(n0);
+      for (let i = 0; i < 60; i++) rig.update({ clock: i / 60, dt: 1 / 60 });
+      expect(root.scale.x).toBeGreaterThan(1);
+      if (id !== 'tigre') expect(hat.visible).toBe(false);
+      rig.dispose();
+      expect(count()).toBe(n0);
+      expect(hat.visible).toBe(true);
+      expect(meshes.tronco.material).toBe(mat);
+      expect(root.scale.x).toBe(1);
+    }
+  });
+
   it('cada forma tem o próprio golpe: híbrida _h, completa _c; Oriental completo é a serpente', () => {
     const hib = createFormRig('besta', 'hibrida', 2);
     const com = createFormRig('besta', 'completa', 2);
     expect(poseIdFor(hib, 'besta_m1_2')).toBe('besta_m1_2_h');
     expect(poseIdFor(com, 'besta_m1_2')).toBe('besta_m1_2_c');
     expect(poseIdFor(com, 'besta0')).toBe('lobo0'); // técnica da fruta: clipe de origem do laboratório
-    for (const id of FORM_IDS) {
+    for (const id of LAB_FORM_IDS) {
       const rig = createFormRig(id, 'completa', 2);
       for (let n = 1; n <= 4; n++) expect(poseIdFor(rig, `${id}_m1_${n}`)).toBe(`${id}_m1_${n}_c`);
     }

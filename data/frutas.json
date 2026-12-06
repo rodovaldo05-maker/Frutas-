@@ -2182,6 +2182,588 @@
       ],
       "cor": "#edb34c",
       "versao": 1
+    },
+    {
+      "id": "magma",
+      "nome": "Magma",
+      "tipo": "elemento",
+      "subtipo": "Vulcânica",
+      "raridade": "lendaria",
+      "corRaridade": "#FFB83D",
+      "descricao": "Rocha que racha e magma laranja que escorre. Cada acerto aumenta a pressão até a erupção; as poças queimam por pouco tempo.",
+      "icone": "miniatura:magma",
+      "modelo3D": "FRUTOModels.fruit:16",
+      "precoBase": 400000,
+      "valorTroca": 5,
+      "pesoSorteio": 1,
+      "regiaoDisponivel": [
+        "ilha-de-treino"
+      ],
+      "habilidades": [
+        {
+          "nome": "Punho Vulcânico",
+          "descricao": "Revestimento de rocha se rompe e magma líquido é espremido no contato.",
+          "custoEnergia": 12,
+          "recarga": 6.0,
+          "dano": 24
+        },
+        {
+          "nome": "Frente de Lava",
+          "descricao": "Avança com punho e desloca massa viscosa pelo chão.",
+          "custoEnergia": 16,
+          "recarga": 8.0,
+          "dano": 32
+        },
+        {
+          "nome": "Crosta de Obsidiana",
+          "descricao": "Solidifica proteção nos braços; contra-ataque quebra a crosta em fragmentos.",
+          "custoEnergia": 14,
+          "recarga": 9.0,
+          "dano": 24
+        },
+        {
+          "nome": "Gêiser Magmático",
+          "descricao": "Pressão subterrânea ejeta coluna de material líquido, com gotas pesadas.",
+          "custoEnergia": 15,
+          "recarga": 8.0,
+          "dano": 28
+        },
+        {
+          "nome": "Fissura Efusiva",
+          "descricao": "Pisa e abre fissura de onde extravasa magma em faixa curta.",
+          "custoEnergia": 17,
+          "recarga": 10.0,
+          "dano": 32
+        }
+      ],
+      "efeitos": [
+        "Área",
+        "Pressão",
+        "poças de magma curtas",
+        "sem chamas: só rocha e magma"
+      ],
+      "sons": [
+        "fruto-audio:magma"
+      ],
+      "animacoes": [
+        "segurar",
+        "comer"
+      ],
+      "formaHibrida": null,
+      "formaCompleta": null,
+      "despertar": {
+        "nome": "Coração Vulcânico",
+        "descricao": "Pressão vulcânica: acertos geram até 3 cargas; gastar em erupções. Poças duram no máximo 3 s, máximo 2 por lutador, dano não se soma na sobreposição."
+      },
+      "atributosPorForma": null,
+      "consumoEnergia": {
+        "medio": 14.8,
+        "maximo": 17
+      },
+      "recargas": [
+        6.0,
+        8.0,
+        9.0,
+        8.0,
+        10.0
+      ],
+      "dominio": {
+        "maximo": 1000,
+        "desbloqueios": []
+      },
+      "restricoes": [
+        "O magma é pesado: os avanços são lentos e as poças somem em 3 s. Na água funda o usuário afunda."
+      ],
+      "cor": "#FF7A1E",
+      "versao": 1
+    },
+    {
+      "id": "tigre",
+      "nome": "Tigre Branco",
+      "tipo": "fera",
+      "subtipo": "Celestial",
+      "raridade": "mitica",
+      "corRaridade": "#FF526B",
+      "descricao": "Garras metálicas espirituais e o Tigre Branco do Oeste. Cortes cruzados, avanços velozes e lâminas que brotam do chão.",
+      "icone": "miniatura:tigre",
+      "modelo3D": "FRUTOModels.fruit:17",
+      "precoBase": 1200000,
+      "valorTroca": 10,
+      "pesoSorteio": 1,
+      "regiaoDisponivel": [
+        "ilha-de-treino"
+      ],
+      "habilidades": [
+        {
+          "nome": "Presas do Oeste",
+          "descricao": "Três cortes cruzados de garras metálicas espirituais.",
+          "custoEnergia": 12,
+          "recarga": 6.0,
+          "dano": 24
+        },
+        {
+          "nome": "Caçada Celestial",
+          "descricao": "Avanço veloz seguido de cortes corporais.",
+          "custoEnergia": 16,
+          "recarga": 8.0,
+          "dano": 32
+        },
+        {
+          "nome": "Guarda de Baihu",
+          "descricao": "Postura de aparada e contragolpe de garras.",
+          "custoEnergia": 14,
+          "recarga": 9.0,
+          "dano": 24
+        },
+        {
+          "nome": "Ascensão das Garras",
+          "descricao": "Corte vertical lança o adversário.",
+          "custoEnergia": 15,
+          "recarga": 8.0,
+          "dano": 28
+        },
+        {
+          "nome": "Ruptura Sagrada",
+          "descricao": "Palma no solo faz lâminas metálicas emergirem.",
+          "custoEnergia": 17,
+          "recarga": 10.0,
+          "dano": 32
+        }
+      ],
+      "efeitos": [
+        "Transformação",
+        "Corpo a corpo",
+        "garras metálicas",
+        "+15% de velocidade em forma animal"
+      ],
+      "sons": [
+        "fruto-audio:tigre"
+      ],
+      "animacoes": [
+        "segurar",
+        "comer",
+        "forma-hibrida",
+        "forma-completa"
+      ],
+      "formaHibrida": {
+        "nome": "Forma híbrida"
+      },
+      "formaCompleta": {
+        "nome": "Forma completa"
+      },
+      "despertar": {
+        "nome": "Soberano Celestial do Oeste",
+        "descricao": "Os especiais ficam mais fortes por um tempo."
+      },
+      "atributosPorForma": null,
+      "consumoEnergia": {
+        "medio": 14.8,
+        "maximo": 17
+      },
+      "recargas": [
+        6.0,
+        8.0,
+        9.0,
+        8.0,
+        10.0
+      ],
+      "dominio": {
+        "maximo": 1000,
+        "desbloqueios": []
+      },
+      "restricoes": [
+        "Garras de curto alcance: precisa encurtar a distância. Na água funda o usuário afunda."
+      ],
+      "cor": "#FFD56A",
+      "versao": 1
+    },
+    {
+      "id": "lunar",
+      "nome": "Lunar",
+      "tipo": "essencia",
+      "subtipo": "Gravidade",
+      "raridade": "lendaria",
+      "corRaridade": "#FFB83D",
+      "descricao": "Atração e repulsão em órbitas prateadas. Crescentes curvam no ar, campos suspendem e pesam sobre os inimigos.",
+      "icone": "miniatura:lunar",
+      "modelo3D": "FRUTOModels.fruit:18",
+      "precoBase": 400000,
+      "valorTroca": 5,
+      "pesoSorteio": 1,
+      "regiaoDisponivel": [
+        "ilha-de-treino"
+      ],
+      "habilidades": [
+        {
+          "nome": "Pulso de Órbita",
+          "descricao": "Palma cria pulso de atração ou repulsão e alterna polaridade gravitacional.",
+          "custoEnergia": 12,
+          "recarga": 6.0,
+          "dano": 24
+        },
+        {
+          "nome": "Crescente Errante",
+          "descricao": "Avança enquanto lâmina lunar curva a trajetória em direção marcada.",
+          "custoEnergia": 16,
+          "recarga": 8.0,
+          "dano": 32
+        },
+        {
+          "nome": "Órbita Reversa",
+          "descricao": "Recua e distorce a trajetória de um projétil elegível; não devolve fatal ou canalizações.",
+          "custoEnergia": 14,
+          "recarga": 9.0,
+          "dano": 24
+        },
+        {
+          "nome": "Lua Ascendente",
+          "descricao": "Suspende o alvo brevemente em campo vertical.",
+          "custoEnergia": 15,
+          "recarga": 8.0,
+          "dano": 28
+        },
+        {
+          "nome": "Peso do Satélite",
+          "descricao": "Campo no chão aumenta peso e desacelera em área pequena.",
+          "custoEnergia": 17,
+          "recarga": 10.0,
+          "dano": 32
+        }
+      ],
+      "efeitos": [
+        "Controle",
+        "Gravidade",
+        "órbitas e crescentes",
+        "alterna atração e repulsão"
+      ],
+      "sons": [
+        "fruto-audio:lunar"
+      ],
+      "animacoes": [
+        "segurar",
+        "comer"
+      ],
+      "formaHibrida": null,
+      "formaCompleta": null,
+      "despertar": {
+        "nome": "Regente das Órbitas",
+        "descricao": "Gravidade: alterna atração e repulsão com especial neutro; campos têm duração e limite de força, sem voo permanente."
+      },
+      "atributosPorForma": null,
+      "consumoEnergia": {
+        "medio": 14.8,
+        "maximo": 17
+      },
+      "recargas": [
+        6.0,
+        8.0,
+        9.0,
+        8.0,
+        10.0
+      ],
+      "dominio": {
+        "maximo": 1000,
+        "desbloqueios": []
+      },
+      "restricoes": [
+        "Os campos têm duração e força limitadas; não há voo permanente. Na água funda o usuário afunda."
+      ],
+      "cor": "#B89CFF",
+      "versao": 1
+    },
+    {
+      "id": "yete",
+      "nome": "Yete",
+      "tipo": "fera",
+      "subtipo": "Avalanche",
+      "raridade": "epica",
+      "corRaridade": "#B56BFF",
+      "descricao": "Neve compactada nos braços e a fera gigante das montanhas. Massa de neve reforça os golpes e a avalanche empurra tudo.",
+      "icone": "miniatura:yete",
+      "modelo3D": "FRUTOModels.fruit:19",
+      "precoBase": 120000,
+      "valorTroca": 3,
+      "pesoSorteio": 1,
+      "regiaoDisponivel": [
+        "ilha-de-treino"
+      ],
+      "habilidades": [
+        {
+          "nome": "Punho de Nevasca",
+          "descricao": "Compacta neve no braço direito e golpeia com o ombro atrás do punho.",
+          "custoEnergia": 12,
+          "recarga": 6.0,
+          "dano": 24
+        },
+        {
+          "nome": "Aríete Nevado",
+          "descricao": "Inclina tronco e investe com ombro revestido de neve.",
+          "custoEnergia": 16,
+          "recarga": 8.0,
+          "dano": 32
+        },
+        {
+          "nome": "Abraço Glacial",
+          "descricao": "Bloqueia com braços e responde com agarrão se o inimigo entrar na janela.",
+          "custoEnergia": 14,
+          "recarga": 9.0,
+          "dano": 24
+        },
+        {
+          "nome": "Elevação do Gigante",
+          "descricao": "Agacha, levanta o alvo com ambos os braços e arremessa para cima.",
+          "custoEnergia": 15,
+          "recarga": 8.0,
+          "dano": 28
+        },
+        {
+          "nome": "Pisão da Avalanche",
+          "descricao": "Pisa e empurra uma massa de neve adiante.",
+          "custoEnergia": 17,
+          "recarga": 10.0,
+          "dano": 32
+        }
+      ],
+      "efeitos": [
+        "Transformação",
+        "Força bruta",
+        "massas de neve",
+        "forma completa gigante"
+      ],
+      "sons": [
+        "fruto-audio:yete"
+      ],
+      "animacoes": [
+        "segurar",
+        "comer",
+        "forma-completa"
+      ],
+      "formaHibrida": null,
+      "formaCompleta": {
+        "nome": "Forma completa"
+      },
+      "despertar": {
+        "nome": "Soberano das Avalanches",
+        "descricao": "Neve compactada: até 3 massas geradas por especiais de neve e pisões; massa reforça golpes. Sem forma híbrida; forma completa bípede/quadrúpede."
+      },
+      "atributosPorForma": null,
+      "consumoEnergia": {
+        "medio": 14.8,
+        "maximo": 17
+      },
+      "recargas": [
+        6.0,
+        8.0,
+        9.0,
+        8.0,
+        10.0
+      ],
+      "dominio": {
+        "maximo": 1000,
+        "desbloqueios": []
+      },
+      "restricoes": [
+        "Golpes pesados e lentos de preparar. Sem forma híbrida. Na água funda o usuário afunda."
+      ],
+      "cor": "#7AD8FF",
+      "versao": 1
+    },
+    {
+      "id": "guardiao",
+      "nome": "Guardião",
+      "tipo": "essencia",
+      "subtipo": "Natureza",
+      "raridade": "lendaria",
+      "corRaridade": "#FFB83D",
+      "descricao": "Madeira, folhas e raízes vivas. Captura com raízes, ergue colunas de troncos e se cobre de casca ancestral.",
+      "icone": "miniatura:guardiao",
+      "modelo3D": "FRUTOModels.fruit:20",
+      "precoBase": 400000,
+      "valorTroca": 5,
+      "pesoSorteio": 1,
+      "regiaoDisponivel": [
+        "ilha-de-treino"
+      ],
+      "habilidades": [
+        {
+          "nome": "Palma do Carvalho",
+          "descricao": "Planta os pés e projeta um punho de madeira a partir da palma.",
+          "custoEnergia": 12,
+          "recarga": 6.0,
+          "dano": 24
+        },
+        {
+          "nome": "Raiz Caçadora",
+          "descricao": "Aponta a mão; raiz percorre o piso e captura brevemente o alvo antes de arremessar.",
+          "custoEnergia": 16,
+          "recarga": 8.0,
+          "dano": 32
+        },
+        {
+          "nome": "Casca Ancestral",
+          "descricao": "Cruza braços, forma escudo de madeira; defesa bem-sucedida gera uma semente.",
+          "custoEnergia": 14,
+          "recarga": 9.0,
+          "dano": 24
+        },
+        {
+          "nome": "Ascensão do Bosque",
+          "descricao": "Coluna de troncos ergue o inimigo enquanto o personagem faz uma palma ascendente.",
+          "custoEnergia": 15,
+          "recarga": 8.0,
+          "dano": 28
+        },
+        {
+          "nome": "Círculo de Espinhos",
+          "descricao": "Ajoelha, toca o solo e gera raízes em área delimitada.",
+          "custoEnergia": 17,
+          "recarga": 10.0,
+          "dano": 32
+        }
+      ],
+      "efeitos": [
+        "Defesa",
+        "Raízes",
+        "sementes de força vital",
+        "forma Guardião construtiva"
+      ],
+      "sons": [
+        "fruto-audio:guardiao"
+      ],
+      "animacoes": [
+        "segurar",
+        "comer",
+        "forma-completa"
+      ],
+      "formaHibrida": null,
+      "formaCompleta": {
+        "nome": "Forma Guardião"
+      },
+      "despertar": {
+        "nome": "Soberano da Natureza",
+        "descricao": "Força vital: sementes ganhas ao aparar ou plantar raízes, máximo 3; gastar para cura limitada ou armadura orgânica. Forma Guardião construtiva, sem animal."
+      },
+      "atributosPorForma": null,
+      "consumoEnergia": {
+        "medio": 14.8,
+        "maximo": 17
+      },
+      "recargas": [
+        6.0,
+        8.0,
+        9.0,
+        8.0,
+        10.0
+      ],
+      "dominio": {
+        "maximo": 1000,
+        "desbloqueios": []
+      },
+      "restricoes": [
+        "As raízes andam pelo chão e podem ser puladas. Na água funda o usuário afunda."
+      ],
+      "cor": "#5AB43A",
+      "versao": 1
+    },
+    {
+      "id": "cavalo",
+      "nome": "Cavalo Demônio",
+      "tipo": "fera",
+      "subtipo": "Abissal",
+      "raridade": "mitica",
+      "corRaridade": "#FF526B",
+      "descricao": "Chamas azuis do abismo, pisões que racham o chão e o corcel demoníaco de quatro patas.",
+      "icone": "miniatura:cavalo",
+      "modelo3D": "FRUTOModels.fruit:21",
+      "precoBase": 1200000,
+      "valorTroca": 10,
+      "pesoSorteio": 1,
+      "regiaoDisponivel": [
+        "ilha-de-treino"
+      ],
+      "habilidades": [
+        {
+          "nome": "Pisão Infernal",
+          "descricao": "Ergue perna, golpeia o chão e provoca erupção de chamas azuis.",
+          "custoEnergia": 12,
+          "recarga": 6.0,
+          "dano": 24
+        },
+        {
+          "nome": "Aríete Demoníaco",
+          "descricao": "Avanço explosivo com ombro e peso corporal.",
+          "custoEnergia": 16,
+          "recarga": 8.0,
+          "dano": 32
+        },
+        {
+          "nome": "Coice Abissal",
+          "descricao": "Recua, gira quadril e desfere chute traseiro flamejante.",
+          "custoEnergia": 14,
+          "recarga": 9.0,
+          "dano": 24
+        },
+        {
+          "nome": "Ascensão Infernal",
+          "descricao": "Salto explosivo com chute ascendente.",
+          "custoEnergia": 15,
+          "recarga": 8.0,
+          "dano": 28
+        },
+        {
+          "nome": "Duplo Esmagamento",
+          "descricao": "Dois pisões consecutivos lançam chamas pelo solo.",
+          "custoEnergia": 17,
+          "recarga": 10.0,
+          "dano": 32
+        }
+      ],
+      "efeitos": [
+        "Transformação",
+        "Investida",
+        "chamas azuis do abismo",
+        "+20% de velocidade em forma animal"
+      ],
+      "sons": [
+        "fruto-audio:cavalo"
+      ],
+      "animacoes": [
+        "segurar",
+        "comer",
+        "forma-hibrida",
+        "forma-completa"
+      ],
+      "formaHibrida": {
+        "nome": "Forma híbrida"
+      },
+      "formaCompleta": {
+        "nome": "Forma completa"
+      },
+      "despertar": {
+        "nome": "Imperador das Calamidades",
+        "descricao": "Os especiais ficam mais fortes por um tempo."
+      },
+      "atributosPorForma": null,
+      "consumoEnergia": {
+        "medio": 14.8,
+        "maximo": 17
+      },
+      "recargas": [
+        6.0,
+        8.0,
+        9.0,
+        8.0,
+        10.0
+      ],
+      "dominio": {
+        "maximo": 1000,
+        "desbloqueios": []
+      },
+      "restricoes": [
+        "As investidas seguem em linha reta. Na água funda o usuário afunda."
+      ],
+      "cor": "#2AC8E0",
+      "versao": 1
     }
   ]
 }

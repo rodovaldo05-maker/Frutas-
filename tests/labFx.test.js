@@ -2,7 +2,7 @@ import { describe, it, expect, beforeAll } from 'vitest';
 import * as THREE from 'three';
 import { LabFx } from '../src/vfx/labFx.js';
 import { FruitPowers } from '../src/combat/powers.js';
-import { powersOf } from '../src/fruits/powers.js';
+import { powersOf, SHAPE_IDS } from '../src/fruits/powers.js';
 import catalog from '../data/fruto-catalog.json';
 
 // o laboratório desenha texturas em canvas: um canvas de mentira basta para os testes
@@ -25,7 +25,7 @@ function setup() {
 
 describe('efeitos do laboratório nos poderes', () => {
   it('as 16 frutas usam os 3 golpes com os efeitos do laboratório, sem erro, acertando os alvos', () => {
-    for (const f of catalog.fruits) {
+    for (const f of catalog.fruits.filter((x) => SHAPE_IDS.includes(x.id))) {
       const { scene, lab } = setup();
       const p = new FruitPowers({ ctl: fakeCtl(), fx: null, lab, stats: () => ({ fruit: 1, domain: 1 }) });
       p.setFruit(f, powersOf(f), 1000);
@@ -76,5 +76,27 @@ describe('efeitos do laboratório nos poderes', () => {
     expect(auraRoot).toBeTruthy();
     lab.aura(null, body, false, 0.016);
     expect(auraRoot.visible).toBe(false);
+  });
+});
+
+describe('efeitos próprios das 6 frutas novas', () => {
+  it('cada fruta desenha todos os formatos sem erro e a cena fica limpa depois', () => {
+    for (const id of ['magma', 'tigre', 'lunar', 'yete', 'guardiao', 'cavalo']) {
+      const { scene, lab } = setup();
+      const f = lab.fruit(id);
+      expect(f, id).toBeTruthy();
+      const g = new THREE.Vector3(0, 0, 0);
+      const d = new THREE.Vector3(0, 0, 1);
+      for (const mode of ['area', 'ponto', 'faixa', 'cone', 'acerto', 'arranque', 'chegada']) {
+        expect(lab.nova(f, mode, g, d, 3, 10), `${id} ${mode}`).toBe(true);
+      }
+      for (let i = 0; i < 120; i++) lab.update(1 / 60);
+      expect(scene.children.length, id).toBeGreaterThan(0);
+      for (let i = 0; i < 600; i++) lab.update(1 / 30);
+      expect(lab.zones.length, id).toBe(0);
+      expect(scene.children.length, id).toBeLessThan(6);
+    }
+    const { lab } = setup();
+    expect(lab.nova(lab.fruit('brasa'), 'area', new THREE.Vector3(), new THREE.Vector3(0, 0, 1))).toBe(false);
   });
 });

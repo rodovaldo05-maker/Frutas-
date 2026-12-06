@@ -21,7 +21,9 @@ import { BestaFx } from './bestaFx.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const v3 = (p) => V(p.x, p.y, p.z);
 // projétil de cada fruta (formas do laboratório)
-const PROJECTILE = { impacto: 'impact', brasa: 'fire', cristal: 'crystal', falcao: 'feather', fenix: 'feather', duna: 'sand', eclipse: 'shadow' };
+const PROJECTILE = { impacto: 'impact', brasa: 'fire', cristal: 'crystal', falcao: 'feather', fenix: 'feather', duna: 'sand', eclipse: 'shadow', magma: 'cinder', lunar: 'shadow', cavalo: 'shadow' };
+// frutas novas: assinatura visual própria em todos os formatos (nova())
+const NOVA = new Set(['magma', 'tigre', 'lunar', 'yete', 'guardiao', 'cavalo']);
 const MYTH = new Set(['fenix', 'besta', 'oriental', 'ocidental']);
 
 export class LabFx {
@@ -144,6 +146,11 @@ export class LabFx {
     this.glow.burst(at.clone().add(V(0, 0.8, 0)), f.color, { count: 10 + p.slot * 6, speed: 5 + p.slot, up: 4, size: 0.24, life: 0.55, gravity: -8 });
     if (p.kind === 'area' || p.slot === 2) this.glow.ring(at, f.color, Math.min(6, (q.radius ?? 3) * 1.1), 0.45);
     if (p.slot === 2) this.shake?.(0.06);
+    // segunda onda de choque e faíscas estiradas: o golpe médio e o forte ganham peso
+    if (p.slot >= 1) {
+      this.later(0.07, () => this.glow.ring(at, f.color, Math.min(7.5, (q.radius ?? q.range ?? 3) * 1.45), 0.5));
+      this.glow.burst(at.clone().add(V(0, 1, 0)), '#ffffff', { count: 4 + p.slot * 4, speed: 7, up: 2, size: 0.14, life: 0.3, gravity: 0 });
+    }
   }
 
   // projétil: devolve o visual que o sistema de poderes move
@@ -204,8 +211,210 @@ export class LabFx {
       if (f.id === 'tormenta') this.fx.lightning(a.clone().add(V(0, 1.4, 0)), b.clone().add(V(0, 1.4, 0)), f.color, 0.29);
       if (f.id === 'lobo') this.fx.talons(a.clone().add(V(0, 1.6, 0)), a.clone().add(V(0, 1.6, 0)).addScaledVector(d, 1.6), 1, false);
       this.myth(f, 'dash', a.clone().add(V(0, 1.6, 0)), d);
-    }
+      this.nova(f, 'arranque', g, d, 1.2);
+    } else if (phase === 'end') this.nova(f, 'chegada', this.floor(b), d, 1.6);
     this.fx.dashFX(f, a, b, d, phase, 'humana');
+  }
+
+  // ===== Frutas novas (Magma, Tigre Branco, Lunar, Yete, Guardião, Cavalo Demônio) =====
+  // um desenho próprio por fruta e por formato: area (em volta), ponto (golpe marcado; i = pulso),
+  // faixa (linha à frente; r = meia largura, len = comprimento), cone (leque), arranque/chegada
+  // da investida e acerto no alvo. Devolve false para as outras frutas (efeito padrão).
+  nova(f, mode, g0, d0, r = 2, len = 0, i = 0) {
+    if (!f || !NOVA.has(f.id)) return false;
+    const fx = this.fx;
+    const g = g0.clone();
+    const d = (d0 ? d0.clone().setY(0) : V(0, 0, 1));
+    if (d.lengthSq() < 1e-6) d.set(0, 0, 1);
+    d.normalize();
+    const side = V(d.z, 0, -d.x);
+    const up = (p, y) => p.clone().add(V(0, y, 0));
+    const along = (t, s = 0) => this.floor(g.clone().addScaledVector(d, t).addScaledVector(side, s));
+    const ringAt = (n, rr, fn, step = 0.03) => {
+      for (let k = 0; k < n; k++) {
+        const a = (k * 2 * Math.PI) / n;
+        this.later(k * step, () => fn(this.floor(V(g.x + Math.sin(a) * rr, 0, g.z + Math.cos(a) * rr)), a, k));
+      }
+    };
+    const lane = (fn, gap = 1.4, step = 0.05) => {
+      const n = Math.max(2, Math.round(len / gap));
+      for (let k = 0; k < n; k++) this.later(k * step, () => fn(along(((k + 0.6) * len) / n, (k % 2 ? 1 : -1) * r * 0.35), k));
+    };
+    const fan = (fn, n = 3) => {
+      for (let k = 0; k < n; k++) {
+        const s = n === 1 ? 0 : (k / (n - 1) - 0.5) * 2;
+        this.later(k * 0.04, () => fn(along(len * 0.6, s * r * 0.6), s, k));
+      }
+    };
+    switch (f.id) {
+      case 'magma': { // rocha viva: chão racha, lava sobe, pedras voam
+        const lava = '#ff5a1a';
+        const rock = (p, n = 8) => fx.sparks(up(p, 0.3), '#3a2622', n, 4.2, { gravity: 9, life: 0.7, size: 0.11 });
+        const ember = (p, n = 10) => fx.sparks(up(p, 0.4), '#ffb040', n, 3, { gravity: -0.6, life: 0.8, size: 0.05 });
+        if (mode === 'area') {
+          fx.cracks(g, lava, r * 1.05, 1.6);
+          fx.fire(g, r * 0.32, 1.6, 0.9, '#ff6a1e');
+          fx.pulse(g, '#ff8a2a', r, 0.55);
+          ringAt(6, r * 0.7, (p) => { fx.fire(p, 0.45, 1.3, 0.7, lava); rock(p, 5); });
+          ember(g, 18);
+          this.glow?.flash(up(g, 0.8), lava, r * 1.4, 0.32);
+          this.shake?.(0.05);
+        } else if (mode === 'ponto') {
+          fx.cracks(g, lava, r, 1.2);
+          fx.fire(g, r * 0.4, 3.4, 1.0, lava); // gêiser de lava
+          rock(g, 12);
+          ember(g, 14);
+          if (i === 0) fx.pulse(g, '#ff8a2a', r, 0.5);
+        } else if (mode === 'faixa') {
+          lane((p) => { fx.cracks(p, lava, r * 1.1, 1.3); fx.fire(p, r * 0.5, 1.2, 0.8, lava); rock(p, 4); }, 1.6);
+        } else if (mode === 'cone') {
+          fan((p) => { fx.fire(p, 0.5, 1.5, 0.7, lava); rock(p, 5); ember(p, 6); });
+        } else if (mode === 'acerto') {
+          rock(g, 6);
+          ember(g, 6);
+        } else if (mode === 'arranque' || mode === 'chegada') {
+          fx.cracks(g, lava, r, 1.1);
+          fx.fire(g, 0.4, 1, 0.6, lava);
+          rock(g, mode === 'chegada' ? 10 : 4);
+        }
+        return true;
+      }
+      case 'tigre': { // garras douradas e brilho sagrado
+        const gold = '#ffd56a';
+        const claw = (p, s = 1, k = 1) => fx.talons(up(p, 1.5).addScaledVector(side, -0.7 * k), up(p, 0.5).addScaledVector(side, 0.7 * k).addScaledVector(d, 0.3), s, false);
+        if (mode === 'area') {
+          ringAt(4, r * 0.55, (p, a, k) => claw(p, k % 2 ? 1 : -1), 0.045);
+          fx.pulse(g, gold, r, 0.5);
+          fx.sparks(up(g, 1), '#fff4c8', 16, 4, { gravity: 3, life: 0.5, stretch: 2 });
+          this.glow?.flash(up(g, 1), gold, r * 1.2, 0.28);
+        } else if (mode === 'ponto') {
+          claw(g, 1, 1);
+          this.later(0.07, () => claw(g, -1, -1));
+          fx.pulse(g, gold, r, 0.4);
+        } else if (mode === 'faixa') {
+          lane((p, k) => claw(p, k % 2 ? 1 : -1), 1.8, 0.06);
+        } else if (mode === 'cone') {
+          fan((p, s, k) => claw(p, k % 2 ? 1 : -1));
+          fx.sparks(up(g, 1.4).addScaledVector(d, 1), gold, 10, 3.6, { gravity: 2, life: 0.4, stretch: 2.4 });
+        } else if (mode === 'acerto') {
+          claw(g.clone().add(V(0, -1, 0)), 1, 0.6);
+          fx.sparks(g, '#fff4c8', 6, 3, { gravity: 3, life: 0.3, stretch: 2 });
+        } else {
+          fx.sparks(up(g, 0.4), gold, 8, 2.4, { gravity: 4, life: 0.4, stretch: 2 });
+          if (mode === 'chegada') claw(g, 1, 1);
+        }
+        return true;
+      }
+      case 'lunar': { // luas em órbita, luz prateada e gravidade
+        const lilac = '#b89cff';
+        const silver = '#eee8ff';
+        if (mode === 'area') {
+          fx.vortex(g, r * 0.6, 1.1, lilac);
+          fx.pulse(g, silver, r, 0.6);
+          this.later(0.12, () => fx.pulse(g, lilac, r * 0.7, 0.5));
+          ringAt(8, r * 0.75, (p) => fx.sparks(up(p, 1.2), silver, 3, 0.8, { gravity: 0, life: 0.7, size: 0.07 }), 0.02);
+          this.glow?.flash(up(g, 1.2), lilac, r * 1.3, 0.34);
+        } else if (mode === 'ponto') {
+          fx.lightning(up(g, 9), up(g, 0.2), silver, 0.34); // raio de luar
+          this.glow?.bolt(up(g, 9), up(g, 0.2), silver, 0.3);
+          fx.pulse(g, lilac, r, 0.5);
+          fx.sparks(up(g, 0.5), silver, 12, 2.4, { gravity: -0.4, life: 0.8, size: 0.06 });
+        } else if (mode === 'faixa') {
+          fx.wave(g, d, len, r * 2, 0.55);
+          lane((p) => fx.sparks(up(p, 0.8), silver, 5, 1.2, { gravity: -0.3, life: 0.8, size: 0.06 }), 1.5, 0.04);
+        } else if (mode === 'cone') {
+          fan((p) => { fx.pulse(up(p, 1.2), lilac, 0.9, 0.4, true); fx.sparks(up(p, 1.2), silver, 5, 1.6, { gravity: 0, life: 0.5 }); });
+        } else if (mode === 'acerto') {
+          fx.pulse(g, silver, 0.7, 0.32, true);
+        } else {
+          fx.pulse(g, lilac, r, 0.4);
+          fx.sparks(up(g, 0.6), silver, 8, 1.4, { gravity: -0.3, life: 0.6 });
+        }
+        return true;
+      }
+      case 'yete': { // neve, avalanche e gelo azul
+        const ice = '#7ad8ff';
+        if (mode === 'area') {
+          fx.cracks(g, '#a3e5f4', r, 1.2);
+          fx.pulse(g, '#ffffff', r, 0.55);
+          fx.snow(g, r, 30);
+          ringAt(6, r * 0.7, (p) => fx.ice(p, 1.2, 1.1, 0.4, 2), 0.035);
+          fx.sparks(up(g, 0.3), '#ffffff', 16, 4, { gravity: 6, life: 0.6, size: 0.1, spread: r * 0.3 });
+          this.shake?.(0.05);
+        } else if (mode === 'ponto') {
+          fx.ice(g, 2.2, 1.2, 0.6, 3);
+          fx.snow(g, r, 18);
+          fx.pulse(g, ice, r, 0.45);
+        } else if (mode === 'faixa') {
+          lane((p, k) => { fx.ice(p, 0.9 + (k % 3) * 0.3, 1, 0.4, 2); fx.snow(p, r, 6); }, 1.2, 0.055);
+        } else if (mode === 'cone') {
+          fx.snow(along(len * 0.5), r * 1.2, 26);
+          fan((p) => fx.sparks(up(p, 1), '#ffffff', 8, 3, { gravity: 5, life: 0.5, size: 0.09 }));
+        } else if (mode === 'acerto') {
+          fx.snow(g, 0.8, 8);
+          fx.sparks(g, '#ffffff', 5, 2.4, { gravity: 6, life: 0.4, size: 0.08 });
+        } else {
+          fx.snow(g, 1.2, 10);
+          if (mode === 'chegada') fx.pulse(g, '#ffffff', r, 0.4);
+        }
+        return true;
+      }
+      case 'guardiao': { // raízes, casca e folhas
+        const bark = '#6a3e1c';
+        const leaf = (p, n = 10) => fx.sparks(up(p, 0.6), n % 2 ? '#7ad84a' : '#5ab43a', n, 2.4, { gravity: 1.2, life: 1.1, size: 0.08 });
+        if (mode === 'area') {
+          fx.cracks(g, bark, r * 1.05, 1.6);
+          this.later(0.05, () => fx.cracks(g, '#3aff8a', r * 0.7, 1.2));
+          fx.pulse(g, '#5ab43a', r, 0.6);
+          ringAt(6, r * 0.65, (p) => { fx.sparks(up(p, 0.2), bark, 5, 3, { gravity: 8, life: 0.5, size: 0.12 }); leaf(p, 5); });
+          leaf(g, 16);
+        } else if (mode === 'ponto') {
+          fx.cracks(g, bark, r, 1.3);
+          fx.pulse(up(g, 1.2), '#3aff8a', r * 0.5, 0.5, true);
+          fx.sparks(up(g, 0.2), bark, 10, 4.5, { gravity: 9, life: 0.6, size: 0.13 });
+          leaf(g, 12);
+        } else if (mode === 'faixa') {
+          lane((p) => { fx.cracks(p, bark, r * 1.2, 1.3); leaf(p, 5); }, 1.5);
+        } else if (mode === 'cone') {
+          fan((p) => leaf(p, 9), 4);
+        } else if (mode === 'acerto') {
+          leaf(g, 6);
+        } else {
+          leaf(g, 8);
+          if (mode === 'chegada') fx.cracks(g, bark, r, 0.9);
+        }
+        return true;
+      }
+      case 'cavalo': { // chamas azuis do abismo e cascos que racham o chão
+        const blue = '#2ac8e0';
+        const deep = '#1b1f36';
+        if (mode === 'area') {
+          fx.cracks(g, blue, r, 1.4);
+          fx.pulse(g, deep, r * 1.1, 0.6);
+          this.later(0.06, () => fx.pulse(g, blue, r, 0.5));
+          ringAt(6, r * 0.7, (p) => fx.fire(p, 0.42, 1.5, 0.75, blue), 0.03);
+          this.glow?.flash(up(g, 0.8), blue, r * 1.3, 0.3);
+          this.shake?.(0.06);
+        } else if (mode === 'ponto') {
+          fx.fire(g, r * 0.4, 3, 0.9, blue);
+          fx.cracks(g, blue, r, 1);
+          fx.pulse(g, deep, r, 0.45);
+        } else if (mode === 'faixa') {
+          lane((p) => { fx.fire(p, r * 0.55, 1.4, 0.7, blue); fx.cracks(p, blue, r, 0.9); }, 1.6, 0.045);
+        } else if (mode === 'cone') {
+          fan((p) => fx.fire(p, 0.5, 1.6, 0.65, blue), 4);
+          fx.flash(up(g, 1.4).addScaledVector(d, 1), blue, 2, 0.25);
+        } else if (mode === 'acerto') {
+          fx.sparks(g, blue, 8, 3, { gravity: -0.5, life: 0.45 });
+        } else {
+          fx.fire(g, 0.38, 1, 0.5, blue);
+          fx.cracks(g, blue, r, 0.8);
+          if (mode === 'chegada') fx.pulse(g, blue, r * 1.3, 0.4);
+        }
+        return true;
+      }
+    }
+    return false;
   }
 
   k_projetil() {} // o visual vem de projectile()/travel()/projectileEnd()
@@ -262,6 +471,7 @@ export class LabFx {
         this.besta.pisao(f, p, g, d);
         break;
       default:
+        if (this.nova(f, 'area', g, d, r)) break;
         this.fx.pulse(g, f.color, r, 0.5);
         this.fx.impact(g, f.color, r * 0.6, 0.5);
     }
@@ -323,6 +533,7 @@ export class LabFx {
         this.fx.pulse(at, f.color, r, 0.45);
         break;
       default:
+        if (this.nova(f, 'ponto', at, d, r, 0, i)) break;
         this.fx.impact(at, f.color, r, 0.6);
         this.fx.pulse(at, f.color, r, 0.5);
     }
@@ -359,6 +570,7 @@ export class LabFx {
         for (let i = 1; i <= 4; i++) this.later(i * 0.06, () => this.fx.fire(along((q.length * i) / 4.4), 0.5, 1.7, 0.6, '#ff6b4a'));
         break;
       default:
+        if (this.nova(f, 'faixa', start, dir, q.halfWidth, q.length)) break;
         this.fx.wave(start, dir, q.length, q.halfWidth * 2, 0.52);
     }
   }
@@ -396,6 +608,7 @@ export class LabFx {
         for (let i = 1; i <= 4; i++) this.later(i * 0.05, () => this.fx.fire(this.floor(g.clone().addScaledVector(d, (q.range * i) / 4.5)), 0.35 + i * 0.12, 1.4, 0.55, f.id === 'fenix' ? '#6cf7ff' : '#ff931e'));
         break;
       default:
+        if (this.nova(f, 'cone', g, d, Math.max(1.5, Math.tan((q.angle * Math.PI) / 360) * q.range), q.range)) break;
         this.fx.wave(g, d, q.range, Math.max(1.5, Math.tan((q.angle * Math.PI) / 360) * q.range * 2), 0.45);
     }
   }
@@ -448,6 +661,7 @@ export class LabFx {
     else if (f.id === 'brasa') this.fx.sparks(pt, '#ffa549', 4, 1.3, { gravity: -0.65 });
     else if (f.id === 'eco') this.fx.echoAnswer(pt, v3(dir), 0.67);
     else if (f.id === 'besta') this.besta.hit(p.slot, pt, v3(dir));
+    else this.nova(f, 'acerto', pt, v3(dir).setY(0).normalize(), 0.8);
     this.myth(f, 'hit', pt, v3(dir), p.slot);
   }
 
@@ -550,6 +764,39 @@ export class LabFx {
         // Dragão Ocidental: poeira, faíscas, rachaduras temporárias, fogo residual discreto
         case 'mordida_fogo': fx.talons(P.clone().add(V(0, 0.4, 0)), P.clone().add(V(0, -0.4, 0)), 1, true); fx.fire(P, 0.2, 0.35, 0.25); break;
         case 'esmagamento': fx.cracks(floor, '#edb34c', 1.6, 0.8); fx.pulse(floor, '#ffd27a', 2, 0.45); fx.sparks(floor, '#b89a78', 16, 3.4, { gravity: 6, life: 0.5, size: 0.08 }); break;
+        // Magma: rocha que racha e magma laranja viscoso (sem chamas)
+        case 'rocha': fx.sparks(P, '#5a3324', 8, 2.4, { gravity: 7, life: 0.4, size: 0.08 }); fx.sparks(P, '#ff8a2a', 5, 1.6, { gravity: 5, life: 0.5, size: 0.05 }); break;
+        case 'lava': fx.sparks(P, '#ff7a1e', 10, 2.2, { gravity: 6, life: 0.55, size: 0.07 }); fx.pulse(P, '#ffb060', 0.6, 0.3, true); break;
+        case 'respingo': fx.sparks(P.clone().add(V(0, 0.3, 0)), '#ffa040', 12, 3, { gravity: 7, life: 0.6, size: 0.07 }); fx.flash(P, '#ff8a2a', 1.4, 0.2); break;
+        case 'fissura_magma': fx.cracks(floor, '#ff7a1e', 1.7, 0.9); fx.pulse(floor, '#ffb060', 1.8, 0.45); fx.sparks(floor, '#5a3324', 14, 3.2, { gravity: 7, life: 0.5, size: 0.09 }); fx.sparks(floor, '#ff9a3a', 10, 2.6, { gravity: 6, life: 0.6, size: 0.06 }); break;
+        // Tigre Branco: garras metálicas espirituais e lâminas que brotam do chão
+        case 'garras_ouro': fx.talons(P.clone().addScaledVector(side, -0.5).add(V(0, 0.45, 0)), P.clone().addScaledVector(side, 0.55).add(V(0, -0.4, 0)), step === 2 ? -1 : 1, false); fx.sparks(P, '#ffe6a0', 8, 2.8, { gravity: 2, life: 0.3, stretch: 2 }); break;
+        case 'laminas':
+          for (let k = 0; k < 3; k++) {
+            const b = floor.clone().addScaledVector(D, 0.5 + k * 0.6);
+            fx.talons(b.clone().addScaledVector(side, -0.2), b.clone().add(V(0, 0.8 + k * 0.15, 0)).addScaledVector(side, 0.2), k % 2 ? -1 : 1, false);
+          }
+          fx.cracks(floor, '#ffd56a', 1.3, 0.6);
+          fx.flash(ahead(0.8), '#ffd56a', 1.8, 0.22);
+          break;
+        // Lunar: órbitas, crescentes e gravidade
+        case 'orbita': fx.resonance(P, 0.9, 0.4, null, 0.2); fx.sparks(P, '#e6dcff', 8, 1.6, { gravity: 0, life: 0.5, size: 0.05 }); break;
+        case 'crescente': fx.talons(P.clone().addScaledVector(side, -0.6).add(V(0, 0.3, 0)), P.clone().addScaledVector(side, 0.6).add(V(0, 0.1, 0)), 1, false); fx.flash(P, '#d8c8ff', 1.2, 0.2); break;
+        case 'repulsao_lunar': fx.magnet(P.clone().addScaledVector(D, -0.4), ahead(1), 0.32, true); fx.pulse(P, '#b89cff', 0.8, 0.3, true); break;
+        case 'gravidade': fx.pulse(floor, '#b89cff', 2, 0.5); fx.cracks(floor, '#e6dcff', 1.2, 0.6); fx.sparks(floor.clone().add(V(0, 0.2, 0)), '#ffd56a', 10, 1.2, { gravity: -2, life: 0.6, size: 0.05 }); break;
+        // Yete: neve pesada e avalanche
+        case 'neve': fx.sparks(P, '#ffffff', 12, 2.4, { gravity: 5, life: 0.5, size: 0.08 }); break;
+        case 'neve_chao': fx.snow(floor, 1.4, 14); fx.pulse(floor, '#c8f0ff', 1.5, 0.45); break;
+        case 'avalanche': fx.snow(floor, 2.2, 22); fx.ice(floor.clone().addScaledVector(D, 0.6), 1, 0.7, 0.6, 3); fx.pulse(floor, '#ffffff', 2.4, 0.5); fx.sparks(floor, '#eaffff', 16, 3.6, { gravity: 6, life: 0.6, size: 0.09 }); break;
+        // Guardião: lascas de madeira, folhas e raízes
+        case 'folhas': fx.sparks(P, '#7ad84a', 8, 1.8, { gravity: 1.2, life: 0.6, size: 0.07 }); break;
+        case 'lascas': fx.sparks(P, '#8a5a24', 10, 2.6, { gravity: 6, life: 0.45, size: 0.07 }); fx.sparks(P, '#5ab43a', 4, 1.4, { gravity: 1, life: 0.5, size: 0.06 }); break;
+        case 'raizes': fx.cracks(floor, '#6a3e1c', 1.4, 0.7); fx.sparks(floor, '#5ab43a', 10, 1.8, { gravity: 2, life: 0.6, size: 0.07 }); break;
+        case 'troncos': fx.cracks(floor, '#3aff8a', 1.3, 0.7); fx.sparks(floor.clone().addScaledVector(D, 0.6), '#7a4a22', 14, 3, { gravity: 5, life: 0.55, size: 0.1 }); fx.sparks(floor, '#7ad84a', 12, 2.6, { gravity: 2, life: 0.7, size: 0.07 }); fx.pulse(floor, '#5ab43a', 1.6, 0.45); break;
+        // Cavalo Demônio: chamas azuis do abismo, coice e pisão
+        case 'chama_abismo': fx.fire(P, 0.25, 0.5, 0.3, '#2ac8e0'); break;
+        case 'coice': fx.fire(P, 0.35, 0.6, 0.35, '#2ac8e0'); fx.flash(P, '#6af0ff', 1.6, 0.22); fx.sparks(P, '#9af0ff', 10, 3.2, { gravity: 3, life: 0.4 }); break;
+        case 'pisao_abismo': fx.cracks(floor, '#2ac8e0', 1.8, 0.8); fx.fire(floor, 0.6, 1, 0.45, '#2ac8e0'); fx.pulse(floor, '#6af0ff', 2.2, 0.45); break;
         default:
       }
       if (f && MYTH.has(f.id)) FRUTOMythFX.emit(this.fx, f, 'hit', P, D, form, tier);

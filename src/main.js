@@ -66,6 +66,7 @@ import { fruitStyle } from './combat/rules.js';
 import { FRUTOMotion } from './animation/fruto-motion.js';
 import { domainOf, addDomainXp, domainBonus } from './progression/domain.js';
 import { redeemCode } from './progression/codes.js';
+import { hasKitForm, createKitForm } from './transformations/kitForms.js';
 import { masteryXpToNext, MASTERY_MAX, envMultiplier, stageOf, addTrackXp, marcoMods, MARCOS, naturalLightning, envImmune, affinityCostMult, techniqueCdMult, MASTERY_AWAKEN, AWAKEN_TITLES } from './progression/mastery.js';
 import { PowerFx } from './vfx/powerFx.js';
 import { SkillBar } from './ui/skillBar.js';
@@ -830,8 +831,10 @@ async function boot() {
     }
     // Besta híbrida (0.27.7): o corpo do personagem fica igual, no mesmo tamanho; só ganha os
     // chifres e a cauda (sem trocar de modelo nem de animação)
-    const light = f.id === 'besta' && shape === 'hibrida';
-    const rig = light ? buildBeastTraits(player.body) : rigFor(f.id, shape);
+    // frutas novas (Tigre e Cavalo híbridos, Yete e Guardião): peças voxel no próprio corpo
+    const kit = hasKitForm(f.id, shape);
+    const light = kit || (f.id === 'besta' && shape === 'hibrida');
+    const rig = kit ? createKitForm(player.body, f.id, shape) : light ? buildBeastTraits(player.body) : rigFor(f.id, shape);
     // híbrida: a pele cinza do laboratório vira o corpo do personagem (cores, roupa, armadura, rosto)
     if (shape === 'hibrida' && !light) dressHybrid(rig, hybridLook(), renderer.quality === 'leve' ? 2 : 1);
     form = { id: f.id, shape, rig, light };
@@ -1721,7 +1724,9 @@ async function boot() {
   // 7 especiais do guia na forma atual (frutas fora do guia usam os 3 poderes antigos)
   function fruitPowersFor(f) {
     if (!GUIDE[f.id]) return powersOf(f);
-    return guidePowers(f, form && form.id === f.id ? form.shape : null, { has: (c) => !!FRUTOMotion.clips[c] });
+    // o Guardião chama a forma completa de "forma Guardião" no guia
+    const shape = form && form.id === f.id ? (f.id === 'guardiao' && form.shape === 'completa' ? 'guardiao' : form.shape) : null;
+    return guidePowers(f, shape, { has: (c) => !!FRUTOMotion.clips[c] });
   }
   function refreshFruitPowers() {
     const f = eatenFruit();

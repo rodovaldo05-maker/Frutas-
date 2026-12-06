@@ -37,7 +37,7 @@ const run = (s, targets, seconds) => {
 describe('poderes das frutas: dados', () => {
   it('as 16 frutas têm 3 habilidades com clipe existente', () => {
     expect(SHAPE_IDS.length).toBe(16);
-    for (const f of FRUITS) {
+    for (const f of FRUITS.filter((x) => SHAPE_IDS.includes(x.id))) {
       const list = powersOf(f);
       expect(list.length).toBe(3);
       for (const p of list) {

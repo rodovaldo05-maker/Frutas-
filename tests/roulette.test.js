@@ -12,7 +12,7 @@ const fresh = (over = {}) => ({ ...newSave(), ...over });
 describe('catálogo e raridades', () => {
   it('os dados são válidos (campos da ficha, ranks, tabelas)', () => {
     expect(validate()).toEqual([]);
-    expect(FRUITS).toHaveLength(16);
+    expect(FRUITS).toHaveLength(22);
   });
 
   it('seis ranks com pesos 45/28/16/7/3/1 que somam 100', () => {
@@ -21,8 +21,8 @@ describe('catálogo e raridades', () => {
     expect(RANK.mitica.cor).toBe('#FF526B');
   });
 
-  it('Besta, Fênix e os dois Dragões são Míticas', () => {
-    expect(eligible('roleta', 'mitica').map((f) => f.id).sort()).toEqual(['besta', 'fenix', 'ocidental', 'oriental']);
+  it('Besta, Fênix, os dois Dragões, Tigre Branco e Cavalo Demônio são Míticas', () => {
+    expect(eligible('roleta', 'mitica').map((f) => f.id).sort()).toEqual(['besta', 'cavalo', 'fenix', 'ocidental', 'oriental', 'tigre']);
   });
 
   it('as chances reais de cada tabela somam 100%', () => {
@@ -32,7 +32,7 @@ describe('catálogo e raridades', () => {
       expect(soma).toBeCloseTo(1, 9);
     }
     expect(chances('roleta').porRank.comum).toBeCloseTo(0.45, 9);
-    expect(chances('roleta').porFruta.besta).toBeCloseTo(0.0025, 9);
+    expect(chances('roleta').porFruta.besta).toBeCloseTo(0.01 / 6, 9);
   });
 
   it('rank sem frutas: peso redistribuído de forma explícita, sem sortear fruta inexistente', () => {

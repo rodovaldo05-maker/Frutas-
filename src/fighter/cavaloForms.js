@@ -233,22 +233,15 @@ function crest(K, where, list) {
   }));
 }
 
-export function buildSteed(fighter) {
-  const rig = FRUTOMythBeast.create(THREE, FRUTOModels, DATA, 'completa', 0);
-  rig.root.scale.set(STEED.scale, STEED.scale * STEED.tall, STEED.scale); // um pouco mais alto que a Besta: pernas de cavalo
+// Veste a Besta Completa do laboratório como o corcel (cores, crina e cauda de fogo, espinhos,
+// veias). Usada aqui e no mundo aberto (transformations/forms.js). Devolve as peças e animações.
+export function dressSteed(rig) {
   for (const p of rig.parts) {
     const m = rig.meshes[p.id];
     m.geometry = recolorQuad(m.geometry, p.id);
     m.material = quadMat;
     m.castShadow = true;
   }
-  const holder = new THREE.Group();
-  holder.name = 'corcel';
-  holder.position.z = STEED.back;
-  holder.add(rig.root);
-  holder.visible = false;
-  fighter.scene.add(holder);
-
   // peças: crina e cauda de fogo ciano, espinhos azul-noite com rachaduras vermelhas, veias ciano
   const K = new Kit({ bones: rig.joints });
   const J = rig.joints;
@@ -293,6 +286,20 @@ export function buildSteed(fighter) {
     }
   }
   const extras = K.build();
+  return { K, extras };
+}
+
+export function buildSteed(fighter) {
+  const rig = FRUTOMythBeast.create(THREE, FRUTOModels, DATA, 'completa', 0);
+  rig.root.scale.set(STEED.scale, STEED.scale * STEED.tall, STEED.scale); // um pouco mais alto que a Besta: pernas de cavalo
+  const holder = new THREE.Group();
+  holder.name = 'corcel';
+  holder.position.z = STEED.back;
+  holder.add(rig.root);
+  holder.visible = false;
+  fighter.scene.add(holder);
+  const { K, extras } = dressSteed(rig);
+  const J = rig.joints;
   let phase = 0;
   let clock = 0;
   return {

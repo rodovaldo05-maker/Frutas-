@@ -16,6 +16,7 @@ import { FRUTOWolf, FRUTOFalcon, FRUTOMythBeast, FRUTOMythPhoenix, FRUTOMythEast
 import { OrientalSerpent } from '../characters/orientalSerpent.js';
 import { FRUTOMotion } from '../animation/fruto-motion.js';
 import { completeId, hybridOverlay } from './formM1.js';
+import { dressSteed } from '../fighter/cavaloForms.js';
 
 export const FORM_UNLOCK = 191; // forma híbrida (maestria 1–1000; antes domínio 20)
 export const COMPLETE_UNLOCK = 491; // forma completa (antes domínio 50)
@@ -49,6 +50,23 @@ export const FORMS = {
     nome: 'Dragão Ocidental Híbrido', fruit: 1.25, extraJumps: 2, glide: 1.2, mitigation: 0.05, desc: 'Asas de dragão: +2 batidas no ar, −5% de dano físico recebido',
     completa: { nome: 'Dragão Ocidental Completo', melee: 1.3, fruit: 1.3, extraJumps: 3, glide: 1.35, mitigation: 0.15, desc: 'Colosso alado: +3 batidas no ar, −15% de dano físico recebido' },
   },
+  // frutas novas: Tigre Branco e Cavalo Demônio (híbrida e completa), Yete e Guardião (só a completa)
+  tigre: {
+    nome: 'Tigre Branco Híbrido', speed: 1.2, melee: 1.2, fruit: 1.15, desc: 'Garras metálicas: +20% de velocidade, +20% de dano corpo a corpo',
+    completa: { nome: 'Tigre Sagrado', speed: 1.5, melee: 1.35, fruit: 1.25, mitigation: 0.05, desc: 'Quatro patas: +50% de velocidade, +35% de dano corpo a corpo' },
+  },
+  cavalo: {
+    nome: 'Demônio do Abismo', speed: 1.1, melee: 1.2, fruit: 1.2, mitigation: 0.05, desc: 'Chamas azuis: +20% de dano, −5% de dano físico recebido',
+    completa: { nome: 'Corcel do Abismo', speed: 1.6, melee: 1.35, fruit: 1.3, mitigation: 0.1, desc: 'Corcel de quatro patas: +60% de velocidade, +35% de dano corpo a corpo' },
+  },
+  yete: {
+    nome: 'Fera das Neves', melee: 1.35, fruit: 1.25, mitigation: 0.2, speed: 0.95, desc: 'Gigante das montanhas: +35% de dano corpo a corpo, −20% de dano físico',
+    completa: { nome: 'Fera das Neves', melee: 1.4, fruit: 1.3, mitigation: 0.22, speed: 0.95, desc: 'Gigante das montanhas: +40% de dano corpo a corpo, −22% de dano físico' },
+  },
+  guardiao: {
+    nome: 'Guardião da Floresta', melee: 1.25, fruit: 1.3, mitigation: 0.25, regen: 2, speed: 0.9, desc: 'Colosso de madeira: −25% de dano físico, recupera 2 de vida por segundo',
+    completa: { nome: 'Guardião da Floresta', melee: 1.3, fruit: 1.3, mitigation: 0.25, regen: 2, speed: 0.9, desc: 'Colosso de madeira: −25% de dano físico, recupera 2 de vida por segundo' },
+  },
 };
 export const FORM_IDS = Object.keys(FORMS);
 export const hasForm = (fruitId) => !!FORMS[fruitId];
@@ -64,7 +82,7 @@ export function formMods(formId, shape = 'hibrida') {
 
 // Pode assumir esta forma agora? (motivo ou null)
 export function formBlock(fruitId, domainLevel, shape = 'hibrida') {
-  if (!hasForm(fruitId)) return 'Só frutas de fera (Lobo, Falcão, Besta, Fênix e Dragões) têm forma híbrida.';
+  if (!hasForm(fruitId)) return 'Esta fruta não tem forma de fera.';
   if (domainLevel < FORM_UNLOCK) return `Forma híbrida: maestria ${FORM_UNLOCK} da fruta.`;
   if (shape === 'completa' && domainLevel < COMPLETE_UNLOCK) return `Forma completa: maestria ${COMPLETE_UNLOCK} da fruta.`;
   return null;
@@ -78,8 +96,10 @@ export function nextShape(current, domainLevel) {
 }
 
 // ===== Corpos do laboratório =====
-const MODULES = { lobo: FRUTOWolf, falcao: FRUTOFalcon, besta: FRUTOMythBeast, fenix: FRUTOMythPhoenix, oriental: FRUTOMythEast, ocidental: FRUTOMythWest };
-export const FAMILY = { lobo: 'lobo', besta: 'lobo', oriental: 'lobo', ocidental: 'lobo', falcao: 'falcao', fenix: 'falcao' };
+const MODULES = { lobo: FRUTOWolf, falcao: FRUTOFalcon, besta: FRUTOMythBeast, fenix: FRUTOMythPhoenix, oriental: FRUTOMythEast, ocidental: FRUTOMythWest, tigre: FRUTOWolf, cavalo: FRUTOMythBeast };
+export const FAMILY = { lobo: 'lobo', besta: 'lobo', oriental: 'lobo', ocidental: 'lobo', falcao: 'falcao', fenix: 'falcao', tigre: 'lobo', cavalo: 'lobo' };
+export const BASE_SPECIES = { tigre: 'lobo', cavalo: 'besta' }; // corpo de origem das frutas novas
+export const LAB_FORM_IDS = ['lobo', 'falcao', 'besta', 'fenix', 'oriental', 'ocidental'];
 export const WINGED = { falcao: true, fenix: true, ocidental: true, oriental: true };
 export const moduleFor = (species, shape) => (species === 'oriental' && shape === 'completa' ? OrientalSerpent : MODULES[species]);
 
@@ -91,10 +111,53 @@ export function createFormRig(species, shape, lod = 1) {
   rig.shape = shape;
   rig.module = mod;
   rig.phase = 0;
+  // frutas novas: quadrúpedes do laboratório vestidos (Cavalo = Besta como corcel; Tigre = Lobo listrado)
+  if (species === 'cavalo' && shape === 'completa') {
+    rig.root.scale.set(1, 1.12, 1);
+    const { K } = dressSteed(rig);
+    rig.extraAnims = K.anims;
+    rig.horseNeck = true;
+  } else if (species === 'tigre' && shape === 'completa') {
+    dressTiger(rig);
+  }
   rig.root.traverse((o) => {
     if (o.isMesh) o.castShadow = true;
   });
   return rig;
+}
+
+// Tigre Sagrado: o Lobo Completo do laboratório com pelo branco, listras pretas, olhos dourados
+const _c = new THREE.Color();
+const _hsl = {};
+const tigerMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.08 });
+function dressTiger(rig) {
+  const v = new THREE.Vector3();
+  rig.root.updateMatrixWorld(true);
+  for (const p of rig.parts ?? []) {
+    const m = rig.meshes[p.id];
+    if (!m?.geometry?.attributes?.color) continue;
+    const g = m.geometry.clone();
+    const col = g.attributes.color;
+    const pos = g.attributes.position;
+    for (let i = 0; i < col.count; i++) {
+      _c.setRGB(col.getX(i), col.getY(i), col.getZ(i));
+      _c.getHSL(_hsl);
+      v.fromBufferAttribute(pos, i).applyMatrix4(m.matrixWorld);
+      let out;
+      if (_hsl.l < 0.05) out = _c; // boca, nariz
+      else if (_hsl.s > 0.55 && _hsl.h > 0.1 && _hsl.h < 0.2 && p.id === 'cabeca') out = new THREE.Color('#ffc030').multiplyScalar(2.2); // olhos
+      else if (_hsl.l > 0.82 && _hsl.s < 0.2) out = new THREE.Color('#fffaf0'); // dentes e garras
+      else {
+        // listras: faixas pelo comprimento do corpo, mais finas nas patas
+        const stripe = Math.sin(v.z * 9 + Math.sin(v.y * 4) * 1.4) > 0.72 && Math.abs(v.x) > 0.12;
+        out = stripe ? new THREE.Color('#1a1418') : new THREE.Color('#f4f0ea').lerp(new THREE.Color('#e0d4c0'), Math.max(0, 0.6 - _hsl.l));
+      }
+      col.setXYZ(i, out.r, out.g, out.b);
+    }
+    col.needsUpdate = true;
+    m.geometry = g;
+    m.material = tigerMat;
+  }
 }
 
 // tabela de ações que anima o corpo (Besta e Dragões usam a do Lobo; a Fênix, a do Falcão)
@@ -106,7 +169,9 @@ export function poseIdFor(rig, clip) {
   const m1 = /^([a-z]+_m1_\d)(?:_[hc])?$/.exec(clip ?? '');
   if (m1) {
     if (rig.shape === 'hibrida') return `${m1[1]}_h`;
-    const id = completeId(m1[1]);
+    let id = completeId(m1[1]);
+    // frutas novas sobre corpos do laboratório: usam os golpes completos do corpo de origem
+    if (!actionTable(rig).hasAction(id) && BASE_SPECIES[rig.species]) id = completeId(m1[1].replace(/^[a-z]+_/, `${BASE_SPECIES[rig.species]}_`));
     return actionTable(rig).hasAction(id) ? id : 'idle';
   }
   const c = FRUTOMotion.clips[clip];
@@ -142,6 +207,12 @@ export function animateFormRig(rig, s) {
     id, t, clock: s.clock, phase: rig.phase, gait: s.action || s.dash ? 0 : drive, drive, runBlend: s.runBlend ?? 0,
     flying, grounded: s.state === 'ground', air: flying ? 0 : s.air, landing: s.landing ?? 0, glideMix: s.state === 'glide' ? 1 : 0,
   });
+  if (rig.extraAnims) for (const a of rig.extraAnims) a(s.clock);
+  if (rig.horseNeck && id !== 'death') {
+    // pescoço mais erguido, de cavalo
+    rig.joints.pescoco && (rig.joints.pescoco.rotation.x -= 0.32);
+    rig.joints.cabeca && (rig.joints.cabeca.rotation.x += 0.22);
+  }
   if (rig.shape === 'hibrida' && s.action) {
     const m1 = /^([a-z]+_m1_\d)/.exec(s.action.clip ?? '');
     if (m1) hybridOverlay(rig, m1[1], s.action.t);

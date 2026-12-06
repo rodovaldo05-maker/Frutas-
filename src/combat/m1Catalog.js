@@ -28,17 +28,18 @@ export const M1_BASE = {
 export const M1_RULES = { bufferFrames: 8, bufferExpire: 0.35, window: 0.65 };
 
 // As 16 frutas oficiais (não adicionar, remover ou renomear)
-export const FRUITS = ['impacto', 'brasa', 'geada', 'tormenta', 'lobo', 'eclipse', 'mare', 'cristal', 'eco', 'falcao', 'duna', 'ima', 'besta', 'fenix', 'oriental', 'ocidental'];
+export const FRUITS = ['impacto', 'brasa', 'geada', 'tormenta', 'lobo', 'eclipse', 'mare', 'cristal', 'eco', 'falcao', 'duna', 'ima', 'besta', 'fenix', 'oriental', 'ocidental', 'magma', 'tigre', 'lunar', 'yete', 'guardiao', 'cavalo'];
 
 // Peso aparente: personagens grandes giram mais devagar (seção 3)
 export const WEIGHT = {
   tormenta: 0.95, eco: 0.95, eclipse: 1, falcao: 1,
   impacto: 1.05, brasa: 1.05, geada: 1.05, lobo: 1.05, mare: 1.05, duna: 1.05, ima: 1.05, fenix: 1.05, oriental: 1.1,
   cristal: 1.15, besta: 1.2, ocidental: 1.25,
+  lunar: 1, tigre: 1, cavalo: 1.1, magma: 1.15, guardiao: 1.15, yete: 1.2,
 };
 
 // Formas com variante híbrida (as formas completas ainda não existem no jogo)
-export const HYBRID = { lobo: true, falcao: true, besta: true, fenix: true, oriental: true, ocidental: true };
+export const HYBRID = { lobo: true, falcao: true, besta: true, fenix: true, oriental: true, ocidental: true, tigre: true, cavalo: true };
 
 // ===== Biblioteca de movimentos =====
 // Cada tipo tem três poses autorais (preparo, contato, seguimento) com o lado ativo à
@@ -330,6 +331,24 @@ export const CATALOG = {
   ocidental: { estilo: 'Colosso Dracônico', golpes: [
     ['Garra do Colosso', 'claw', 'D', 'poeira'], ['Mordida Dracônica', 'bite', 'E', 'mordida_fogo'],
     ['Chicote de Cauda', 'tail', 'E', 'cauda'], ['Esmagamento Dracônico', 'slam', 'E', 'esmagamento']] },
+  magma: { estilo: 'Punho Vulcânico', golpes: [
+    ['Jab de Crosta', 'jab', 'E', 'rocha'], ['Cruzado de Lava', 'cross', 'D', 'lava'],
+    ['Gancho Efusivo', 'uppercut', 'E', 'respingo'], ['Martelo da Caldeira', 'hammer', 'D', 'fissura_magma']] },
+  tigre: { estilo: 'Garras do Oeste', golpes: [
+    ['Garra Rasante', 'lowClaw', 'E', 'garras_ouro'], ['Garra Cruzada', 'claw', 'D', 'garras_ouro'],
+    ['Bote do Tigre', 'leap', 'E', 'garras_ouro'], ['Lâminas Sagradas', 'ground', 'D', 'laminas']] },
+  lunar: { estilo: 'Dança das Órbitas', golpes: [
+    ['Palma Orbital', 'palm', 'E', 'orbita'], ['Crescente Rasante', 'slashSmall', 'D', 'crescente'],
+    ['Repulsão Lunar', 'thrust', 'E', 'repulsao_lunar'], ['Queda do Satélite', 'converge', 'E', 'gravidade']] },
+  yete: { estilo: 'Punho da Avalanche', golpes: [
+    ['Punho de Neve', 'jab', 'E', 'neve'], ['Ombro Nevado', 'charge', 'D', 'neve'],
+    ['Pisão Glacial', 'hammer', 'D', 'neve_chao'], ['Avalanche', 'slam', 'E', 'avalanche']] },
+  guardiao: { estilo: 'Postura do Carvalho', golpes: [
+    ['Palma de Madeira', 'palm', 'E', 'folhas'], ['Cotovelo de Casca', 'elbow', 'D', 'lascas'],
+    ['Varredura de Raízes', 'sweep', 'E', 'raizes'], ['Coluna do Bosque', 'ground', 'D', 'troncos']] },
+  cavalo: { estilo: 'Cascos do Abismo', golpes: [
+    ['Joelhada Infernal', 'frontKick', 'E', 'chama_abismo'], ['Ombro Demoníaco', 'rush', 'D', 'chama_abismo'],
+    ['Coice Abissal', 'roundKick', 'D', 'coice'], ['Pisão do Fim', 'slam', 'E', 'pisao_abismo']] },
 };
 
 // som do contato por tipo de golpe (banco de sons do jogo: impacto/acerto e base/swing)

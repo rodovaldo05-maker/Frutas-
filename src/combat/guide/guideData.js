@@ -142,11 +142,13 @@ export const FALLBACK_CLIP = {
   teleporte: 'eclipse1', cadeia: 'tormenta0', pilares: 'brasa2', golpe: 'impacto_j3', contra: 'geada1', recuo: 'eclipse1',
   queda: 'impacto4', rajada: 'mare0', cura: 'cristal1',
 };
+const GESTURE = { magma: 'brasa', tigre: 'lobo', lunar: 'eclipse', yete: 'geada', guardiao: 'impacto', cavalo: 'besta' };
 export function clipFor(fruitId, skill, kind, has = () => true) {
   if (OVERRIDES[skill.id]?.clip) return OVERRIDES[skill.id].clip;
-  if (fruitId === 'besta') return BESTA[skill.slot];
-  if (OWN.has(fruitId)) {
-    const own = `${fruitId}${kind === 'golpe' ? '_j3' : OWN_INDEX[skill.slot]}`;
+  const src = GESTURE[fruitId] ?? fruitId; // frutas novas: gestos de uma fruta parecida
+  if (src === 'besta') return BESTA[skill.slot];
+  if (OWN.has(src)) {
+    const own = `${src}${kind === 'golpe' ? '_j3' : OWN_INDEX[skill.slot]}`;
     if (has(own)) return own;
   }
   return FALLBACK_CLIP[kind] ?? 'impacto0';

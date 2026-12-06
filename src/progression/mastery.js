@@ -30,6 +30,8 @@ export const AWAKEN_TITLES = {
   lobo: 'Lobo Alfa Ancestral', eclipse: 'Domínio do Eclipse', mare: 'Soberano das Marés', cristal: 'Coração Prismático',
   eco: 'Ressonância Absoluta', falcao: 'Predador dos Céus', duna: 'Deserto Infinito', ima: 'Campo Magnético Absoluto',
   besta: 'Predador Absoluto', fenix: 'Renascimento Celestial', oriental: 'Imperador dos Céus', ocidental: 'Coração do Cataclismo',
+  magma: 'Coração Vulcânico', tigre: 'Soberano Celestial do Oeste', lunar: 'Regente das Órbitas', yete: 'Soberano das Avalanches',
+  guardiao: 'Soberano da Natureza', cavalo: 'Imperador das Calamidades',
 };
 // no estágio Despertar (851+) o despertar da fruta gasta menos e bate um pouco mais
 export const MASTERY_AWAKEN = { from: 851, drain: 0.75, damage: 1.1 };
@@ -155,6 +157,12 @@ const RULES = {
   fenix: [[(c) => c.flying || c.altitude, 1.5, 'altitude'], [(c) => c.sun, 1.75, 'sol'], [(c) => c.lowHealth, 2, 'sobrevivência'], [(c) => c.flying && c.form === 'completa', 2.5, 'voo completo']],
   oriental: [[(c) => c.flying || c.altitude, 1.5, 'nuvens'], [(c) => c.weather === 'tempestade', 2, 'tempestade'], [(c) => c.weather === 'tempestade' && c.sea, 3, 'tempestade oceânica']],
   ocidental: [[(c) => c.biome === 'vulcao', 2, 'vulcão'], [(c) => c.strongTarget, 2, 'criatura gigante'], [(c) => c.boss, 2, 'chefe']],
+  magma: [[(c) => c.biome === 'granito', 1.5, 'rocha'], [(c) => c.biome === 'vulcao', 2, 'vulcão'], [(c) => c.biome === 'vulcao' && c.crater, 2.5, 'caldeira']],
+  tigre: [[(c) => c.biome === 'floresta' || c.biome === 'selva', 1.5, 'caça na mata'], [(c) => c.night, 1.75, 'noite do oeste'], [(c) => c.strongTarget, 2, 'rival'], [(c) => c.boss, 2.5, 'fera maior']],
+  lunar: [[(c) => c.night, 2, 'noite'], [(c) => c.night && (c.altitude || c.biome === 'ceu'), 2.5, 'lua alta'], [(c) => c.biome === 'ceu', 1.5, 'céu aberto']],
+  yete: [[(c) => c.biome === 'neve', 2, 'neve'], [(c) => c.biome === 'neve' && c.altitude, 2.5, 'montanha'], [(c) => c.strongTarget, 1.5, 'alvo pesado']],
+  guardiao: [[(c) => c.biome === 'floresta' || c.biome === 'selva', 2, 'floresta'], [(c) => c.weather === 'chuva', 1.5, 'chuva'], [(c) => c.lowHealth, 2, 'resistência']],
+  cavalo: [[(c) => c.night, 1.5, 'noite'], [(c) => c.biome === 'vulcao' || c.biome === 'arena', 2, 'campo de batalha'], [(c) => c.boss, 2.5, 'calamidade']],
 };
 export const tierOf = (mult) => (mult >= 3 ? 'raro' : mult >= 2.5 ? 'extremo' : mult >= 2 ? 'ideal' : mult > 1 ? 'favorável' : 'neutro');
 

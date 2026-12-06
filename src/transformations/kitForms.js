@@ -51,33 +51,57 @@ export function createKitForm(body, fruitId, shape) {
   const def = KIT_FORMS[`${fruitId}/${shape}`];
   if (!def) return null;
   const segs = new Set(Object.values(body.meshes ?? {}));
-  // o que já estava preso nas juntas antes das peças (roupa, rosto, cabelo, arma)
+  const jointList = Object.values(body.joints);
+  const jointId = (o) => {
+    let j = o.parent;
+    while (j && !jointList.includes(j)) j = j.parent;
+    return Object.keys(body.joints).find((k) => body.joints[k] === j);
+  };
+  // o que já estava preso nas juntas antes das peças (roupa, rosto, cabelo, arma, mochila)
   const before = new Map();
   for (const [id, j] of Object.entries(body.joints)) before.set(id, [...j.children]);
   const K = new Kit({ bones: body.joints });
   def.build(K);
   const meshes = K.build();
-  // esconde o que a forma cobre
-  const hidden = [];
+  const vis = []; // [objeto, visível antes]
+  const setVis = (o, v) => {
+    if (o.visible === v) return;
+    vis.push([o, o.visible]);
+    o.visible = v;
+  };
+  const covers = (id) => def.hide === 'tudo' || (def.hide === 'rosto' && id === 'cabeca');
+  // corpo em malha única (jogador): a malha juntada sai de cena e as peças originais voltam,
+  // pintadas com as cores da forma; cabelo e roupa juntados voltam só se a forma não os cobre
+  const merged = body.merged;
+  if (merged) {
+    setVis(merged.mesh, false);
+    for (const p of merged.parts) if (!segs.has(p) && !covers(jointId(p))) setVis(p, true);
+  }
+  const flagged = [];
+  // esconde o que a forma cobre (peças soltas presas às juntas)
   for (const [id, list] of before) {
     for (const o of list) {
       if (segs.has(o) || !o.visible) continue;
       if (o.isBone || (o.type === 'Object3D' && !o.children.some((c) => c.isMesh))) continue; // juntas filhas
-      if (Object.values(body.joints).includes(o)) continue;
-      const hide = def.hide === 'tudo' || (def.hide === 'rosto' && id === 'cabeca');
-      if (hide) {
-        o.visible = false;
-        hidden.push(o);
+      if (jointList.includes(o)) continue;
+      if (covers(id)) {
+        setVis(o, false);
+        o.userData.formHide = true; // o que se mostra sozinho a cada quadro (mochila) respeita a forma
+        flagged.push(o);
       }
     }
   }
-  // pinta o corpo com as cores da forma
+  // pinta o corpo com as cores da forma (e mostra os segmentos que estavam na malha juntada)
   const painted = [];
   for (const [id, m] of Object.entries(body.meshes ?? {})) {
+    if (!m?.material) continue;
     const hex = def.colors?.[REGION[id]];
-    if (!hex || !m?.material) continue;
-    painted.push([m, m.material]);
-    m.material = paintMat(hex);
+    if (hex) {
+      painted.push([m, m.material, m.castShadow]);
+      m.material = paintMat(hex);
+      m.castShadow = true;
+    }
+    if (merged) setVis(m, true);
   }
   const baseScale = body.root.scale.x;
   let k = 1;
@@ -99,8 +123,12 @@ export function createKitForm(body, fruitId, shape) {
         m.geometry.dispose();
       });
       K.root.forEach((o) => o.removeFromParent());
-      for (const o of hidden) o.visible = true;
-      for (const [m, mat] of painted) m.material = mat;
+      for (let i = vis.length - 1; i >= 0; i--) vis[i][0].visible = vis[i][1];
+      for (const o of flagged) delete o.userData.formHide;
+      for (const [m, mat, sh] of painted) {
+        m.material = mat;
+        m.castShadow = sh;
+      }
       body.root.scale.setScalar(baseScale);
     },
   };

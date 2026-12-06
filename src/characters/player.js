@@ -113,7 +113,7 @@ export function createPlayer(scene, data, { profile = 0, look = BASE_LOOK } = {}
         glider.left.rotation.z = (1 - e) * 1.2;
         glider.right.rotation.z = -(1 - e) * 1.2;
       }
-      pack.visible = enabled && open < 0.6;
+      pack.visible = enabled && open < 0.6 && !pack.userData.formHide; // formas que cobrem o corpo escondem a mochila
     },
   };
 }

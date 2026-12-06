@@ -67,6 +67,7 @@ import { FRUTOMotion } from './animation/fruto-motion.js';
 import { domainOf, addDomainXp, domainBonus } from './progression/domain.js';
 import { redeemCode } from './progression/codes.js';
 import { hasKitForm, createKitForm } from './transformations/kitForms.js';
+import { hasGlbForm, glbReady, preloadGlbForm, createGlbForm } from './transformations/glbForms.js';
 import { masteryXpToNext, MASTERY_MAX, envMultiplier, stageOf, addTrackXp, marcoMods, MARCOS, naturalLightning, envImmune, affinityCostMult, techniqueCdMult, MASTERY_AWAKEN, AWAKEN_TITLES } from './progression/mastery.js';
 import { PowerFx } from './vfx/powerFx.js';
 import { SkillBar } from './ui/skillBar.js';
@@ -377,6 +378,9 @@ async function boot() {
   // malha única do corpo de novo (as peças da roupa no encaixe de uma armadura somem)
   function refreshLook() {
     if (form?.shape === 'hibrida' && !form.light) dressHybrid(form.rig, hybridLook(), renderer.quality === 'leve' ? 2 : 1);
+    // formas montadas no corpo: tira as peças antes de juntar a malha de novo e monta depois
+    const kit = form?.rig?.kit ? form : null;
+    if (kit) kit.rig.dispose();
     const pal = outfitPalette(save.outfit?.id, save.outfit?.cor);
     for (const [id, mesh] of Object.entries(player.body.meshes)) {
       const part = SEGMENT_PART[id] || 'skin';
@@ -386,6 +390,7 @@ async function boot() {
     outfitParts = buildOutfit(player.body, save.outfit?.id, pal, { hide: gearSlots(save) });
     gearParts = applyGearVisual(player.body, save, gearParts);
     remergeBody(player.body, PLAYER_MERGE);
+    if (kit) kit.rig = createKitForm(player.body, kit.id, kit.shape);
   }
   const applyGear = () => {
     refreshLook();
@@ -832,13 +837,17 @@ async function boot() {
     // Besta híbrida (0.27.7): o corpo do personagem fica igual, no mesmo tamanho; só ganha os
     // chifres e a cauda (sem trocar de modelo nem de animação)
     // frutas novas (Tigre e Cavalo híbridos, Yete e Guardião): peças voxel no próprio corpo
-    const kit = hasKitForm(f.id, shape);
-    const light = kit || (f.id === 'besta' && shape === 'hibrida');
-    const rig = kit ? createKitForm(player.body, f.id, shape) : light ? buildBeastTraits(player.body) : rigFor(f.id, shape);
+    // Besta e Cavalo completos: modelo próprio (GLB) quando já carregou; senão o do laboratório
+    const glb = glbReady(f.id, shape);
+    const kit = !glb && hasKitForm(f.id, shape);
+    const light = glb || kit || (f.id === 'besta' && shape === 'hibrida');
+    const rig = glb ? createGlbForm(player.body, f.id, shape) : kit ? createKitForm(player.body, f.id, shape) : light ? buildBeastTraits(player.body) : rigFor(f.id, shape);
     // híbrida: a pele cinza do laboratório vira o corpo do personagem (cores, roupa, armadura, rosto)
     if (shape === 'hibrida' && !light) dressHybrid(rig, hybridLook(), renderer.quality === 'leve' ? 2 : 1);
     form = { id: f.id, shape, rig, light };
-    if (light) showForm(player.body, null);
+    if (glb) {
+      // o modelo já escondeu o corpo humano
+    } else if (light) showForm(player.body, null);
     else showForm(player.body, rig);
     animator.form = light ? null : rig;
     ctl.invulnerable = Math.max(ctl.invulnerable, FORM_TIME * formModsNow().transform); // invulnerável durante a troca (o marco Controle inicial encurta)
@@ -2506,6 +2515,7 @@ async function boot() {
   };
   const applyFruit = () => {
     if (form && form.id !== eatenFruit()?.id) toggleForm(true); // trocou de fruta: volta à forma humana
+    if (save.eaten && hasGlbForm(save.eaten.fruit, 'completa')) preloadGlbForm(save.eaten.fruit, 'completa'); // modelo da forma completa
     ctl.waterCursed = isWaterCursed(save.eaten);
     hud.setFruit(save.eaten ? { thumb: thumbs()[fruitIndex(save.eaten.fruit)], color: RANK[rarityOf(save.eaten)].cor, label: fruitLabel(save.eaten) } : null);
     if (ctl.waterCursed && (ctl.state === 'swim' || ctl.state === 'dive')) ctl.enterWater(0);
@@ -3570,7 +3580,7 @@ async function boot() {
       // na meditação da fruta a aura fica forte e envolve o corpo (casca, lótus e faíscas)
       const cultivating = haki?.kind === 'cultivo' ? haki : null;
       lab.aura(mode === 'game' && (save.equipped === 'fruta' || cultivating) && eatenFruit() ? eatenFruit().id : null, player.body, powers.awakened || !!cultivating, animDt, form && !form.light ? form.shape : null);
-      if (form?.light) form.rig.update({ clock: time, speed: Math.hypot(ctl.vel.x, ctl.vel.z) / 9, action: ctl.action });
+      if (form?.light) form.rig.update({ clock: time, dt: animDt, speed: Math.hypot(ctl.vel.x, ctl.vel.z) / 9, action: ctl.action, state: ctl.state, cast: powers.casting?.p?.kind ?? null, castId: powers.casting?.id ?? null, hurt: time - ctl.lastDamage });
       meditationAura.update(animDt, { on: !!cultivating, root: player.body.root.position, enter: cultivating?.enter ?? 0, breath: cultivating ? animator.meditate?.breath ?? 0 : 0, lift: cultivating?.lv ?? 0, height: CULTIVO.height });
       if (mode === 'game') {
         skillBar.update(powers, true, save.equipped === 'arma' ? blade : save.equipped === 'estilo' ? art : powers);

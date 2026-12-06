@@ -320,7 +320,7 @@ export class LabFx {
           fx.pulse(g, lilac, r, 0.5);
           fx.sparks(up(g, 0.5), silver, 12, 2.4, { gravity: -0.4, life: 0.8, size: 0.06 });
         } else if (mode === 'faixa') {
-          fx.wave(g, d, len, r * 2, 0.55);
+          lane((p) => { fx.pulse(p, lilac, r * 1.2, 0.45); fx.sparks(up(p, 0.3), lilac, 3, 1.4, { gravity: 0, life: 0.5 }); }, 1.6, 0.04);
           lane((p) => fx.sparks(up(p, 0.8), silver, 5, 1.2, { gravity: -0.3, life: 0.8, size: 0.06 }), 1.5, 0.04);
         } else if (mode === 'cone') {
           fan((p) => { fx.pulse(up(p, 1.2), lilac, 0.9, 0.4, true); fx.sparks(up(p, 1.2), silver, 5, 1.6, { gravity: 0, life: 0.5 }); });
@@ -571,7 +571,7 @@ export class LabFx {
         break;
       default:
         if (this.nova(f, 'faixa', start, dir, q.halfWidth, q.length)) break;
-        this.fx.wave(start, dir, q.length, q.halfWidth * 2, 0.52);
+        this.line(f, start, dir, q.length, q.halfWidth, p.index);
     }
   }
 
@@ -609,7 +609,7 @@ export class LabFx {
         break;
       default:
         if (this.nova(f, 'cone', g, d, Math.max(1.5, Math.tan((q.angle * Math.PI) / 360) * q.range), q.range)) break;
-        this.fx.wave(g, d, q.range, Math.max(1.5, Math.tan((q.angle * Math.PI) / 360) * q.range * 2), 0.45);
+        this.line(f, g, d, q.range, Math.max(1.2, Math.tan((q.angle * Math.PI) / 360) * q.range), p.index, true);
     }
   }
 
@@ -636,18 +636,114 @@ export class LabFx {
 
   pilaresMark(p, spots, delay) {
     const f = this.fruit(p.fruit);
+    const ink = { brasa: '#ff9b48', tormenta: '#ffe45a', oriental: '#ffbe33' }[f?.id] ?? f?.color ?? p.color;
     for (const s of spots) {
       const at = this.floor(s);
-      this.fx.groundMark(at, f.color, p.params.pillar, delay + 0.18);
-      this.fx.cracks(at, '#ff9b48', p.params.pillar * 0.86, 0.72);
+      this.fx.groundMark(at, f?.color ?? p.color, p.params.pillar, delay + 0.18);
+      this.fx.cracks(at, ink, p.params.pillar * 0.86, 0.72);
     }
   }
 
+  // pilares: fogo da Brasa; raios da Tormenta e do Dragão Oriental; outras frutas, o próprio elemento
   pilaresStrike(p, spots) {
+    const f = this.fruit(p.fruit);
     for (const s of spots) {
       const at = this.floor(s, 0);
-      this.fx.fire(at, 1.1, 3.5, 1.12);
-      this.fx.impact(at, '#ffb65a', p.params.pillar, 0.54);
+      if (!f || f.id === 'brasa') {
+        this.fx.fire(at, 1.1, 3.5, 1.12);
+        this.fx.impact(at, '#ffb65a', p.params.pillar, 0.54);
+      } else if (f.id === 'tormenta' || f.id === 'oriental') {
+        const c = f.id === 'tormenta' ? '#fff4b0' : '#ffe08a';
+        const top = at.clone().add(V(0, 9, 0));
+        this.fx.lightning(top, at.clone().add(V(0, 0.2, 0)), f.id === 'tormenta' ? '#ffe45a' : '#ffbe33', 0.32);
+        this.glow?.bolt(top, at.clone().add(V(0, 0.2, 0)), c, 0.28);
+        this.glow?.flash(at.clone().add(V(0, 0.6, 0)), c, p.params.pillar * 1.6, 0.3);
+        this.fx.pulse(at, f.color, p.params.pillar, 0.45);
+        this.fx.sparks(at.clone().add(V(0, 0.4, 0)), c, 10, 3.6, { gravity: 2, life: 0.35, stretch: 2.2 });
+        if (f.id === 'oriental') this.myth(f, 'skill', at, V(0, 0, 1), p.index);
+      } else if (!this.nova(f, 'ponto', at, V(0, 0, 1), p.params.pillar)) {
+        this.fx.impact(at, f.color, p.params.pillar, 0.54);
+        this.fx.pulse(at, f.color, p.params.pillar, 0.45);
+      }
+    }
+  }
+
+  // Golpe em linha ou em leque das frutas sem desenho próprio para esse formato: cada uma usa o
+  // próprio elemento (antes todas caíam na onda de água da Maré)
+  line(f, g0, d0, len, half, index = 0, cone = false) {
+    const fx = this.fx;
+    const g = this.floor(g0);
+    const d = v3(d0).setY(0);
+    if (d.lengthSq() < 1e-6) d.set(0, 0, 1);
+    d.normalize();
+    const side = V(d.z, 0, -d.x);
+    const n = Math.max(3, Math.round(len / 1.6));
+    const at = (k, s = 0) => this.floor(g.clone().addScaledVector(d, ((k + 0.6) * len) / n).addScaledVector(side, s * half * (cone ? (k + 1) / n : 0.4)));
+    const each = (fn, step = 0.045) => {
+      for (let k = 0; k < n; k++) this.later(k * step, () => fn(at(k, k % 2 ? 1 : -1), k));
+    };
+    const hand = g.clone().add(V(0, 1.4, 0));
+    switch (f.id) {
+      case 'impacto':
+        fx.kineticLane(g, d, len, half, 0.6, false);
+        fx.kineticBurst(hand.clone().addScaledVector(d, 0.8), d, 0.9, 0.35, false);
+        break;
+      case 'brasa':
+        each((p) => fx.fire(p, 0.45 + half * 0.15, 1.4, 0.6));
+        fx.flash(hand.clone().addScaledVector(d, 1), '#ffd08a', 1.6, 0.25);
+        break;
+      case 'geada':
+        each((p, k) => fx.ice(p, 0.9 + (k % 3) * 0.3, 1.0, 0.35, 2), 0.06);
+        fx.snow(g.clone().addScaledVector(d, len * 0.5), half * 1.5, 14);
+        break;
+      case 'tormenta': {
+        const end = g.clone().addScaledVector(d, len).add(V(0, 1.2, 0));
+        fx.lightning(hand, end, '#ffe45a', 0.3);
+        this.glow?.bolt(hand, end, '#fff4b0', 0.24);
+        if (cone) for (const s of [-1, 1]) fx.lightning(hand, end.clone().addScaledVector(side, s * half), '#ffe45a', 0.26);
+        each((p) => fx.sparks(p.clone().add(V(0, 0.5, 0)), '#fff1a0', 5, 3, { gravity: 1, life: 0.25, stretch: 2.2 }), 0.02);
+        break;
+      }
+      case 'lobo':
+        each((p, k) => fx.talons(p.clone().add(V(0, 1.6, 0)).addScaledVector(side, -0.6), p.clone().add(V(0, 0.5, 0)).addScaledVector(side, 0.6), k % 2 ? 1 : -1, false), 0.06);
+        break;
+      case 'eclipse':
+        each((p) => { fx.pulse(p, f.color, half * 1.1, 0.45); fx.sparks(p.clone().add(V(0, 0.6, 0)), '#3a2a5a', 6, 1.6, { gravity: -0.4, life: 0.5, size: 0.06 }); });
+        fx.vortex(at(n - 1), Math.min(1.6, half), 0.8, f.color);
+        break;
+      case 'mare':
+        fx.wave(g, d, len, half * 2, 0.52);
+        break;
+      case 'cristal':
+        each((p, k) => fx.prism(p, 0.9 + (k % 3) * 0.3, 0.6), 0.03);
+        break;
+      case 'eco':
+        fx.resonance(g, len, 0.5, d, half * 2);
+        break;
+      case 'falcao':
+        for (let k = 1; k <= 3; k++) this.later(k * 0.07, () => fx.feathers(at(Math.min(n - 1, k)).add(V(0, 1.2, 0)), d, 1.1));
+        break;
+      case 'duna':
+        each((p) => fx.sand(p, 0.7 + half * 0.3, 0.6));
+        break;
+      case 'ima':
+        fx.magnet(hand, at(n - 1).add(V(0, 1.2, 0)), 0.4, false);
+        if (cone) for (const s of [-1, 1]) fx.magnet(hand, at(n - 1, s).add(V(0, 1.2, 0)), 0.36, true);
+        break;
+      case 'besta':
+        each((p, k) => { fx.talons(p.clone().add(V(0, 1.6, 0)).addScaledVector(side, -0.7), p.clone().add(V(0, 0.4, 0)).addScaledVector(side, 0.7), k % 2 ? 1 : -1, false); fx.cracks(p, '#ffd27a', half, 0.8); }, 0.06);
+        break;
+      case 'fenix':
+      case 'ocidental':
+      case 'oriental': {
+        const c = f.id === 'fenix' ? '#6cf7ff' : f.id === 'ocidental' ? '#ff931e' : '#ff6b4a';
+        this.myth(f, 'skill', hand, d, index);
+        each((p, k) => fx.fire(p, 0.35 + half * 0.12 + (cone ? k * 0.08 : 0), 1.6, 0.6, c), 0.05);
+        break;
+      }
+      default:
+        if (this.nova(f, cone ? 'cone' : 'faixa', g, d, half, len)) break;
+        each((p) => { fx.pulse(p, f.color, half, 0.45); fx.sparks(p.clone().add(V(0, 0.5, 0)), f.color, 5, 2.4, { gravity: 2, life: 0.35 }); });
     }
   }
 

@@ -100,3 +100,28 @@ describe('efeitos próprios das 6 frutas novas', () => {
     expect(lab.nova(lab.fruit('brasa'), 'area', new THREE.Vector3(), new THREE.Vector3(0, 0, 1))).toBe(false);
   });
 });
+
+describe('cada fruta com o próprio elemento', () => {
+  it('só a Maré usa a onda de água nos golpes em linha e em leque; pilares sem fogo fora da Brasa', () => {
+    for (const f of catalog.fruits) {
+      const { lab } = setup();
+      let waves = 0;
+      let fires = 0;
+      const wave = lab.fx.wave;
+      const fire = lab.fx.fire;
+      lab.fx.wave = (...a) => { waves++; return wave(...a); };
+      lab.fx.fire = (...a) => { fires++; return fire(...a); };
+      const pos = new THREE.Vector3();
+      const dir = new THREE.Vector3(0, 0, 1);
+      const base = { fruit: f.id, color: f.color, slot: 1, index: 1 };
+      lab.faixaPulse({ ...base, kind: 'faixa', params: { length: 10, halfWidth: 1.4 } }, pos, dir);
+      lab.release({ ...base, kind: 'cone', params: { range: 7, angle: 75 } }, { pos, dir, targets: [] });
+      for (let i = 0; i < 60; i++) lab.update(1 / 60);
+      if (f.id !== 'mare') expect(waves, f.id).toBe(0); // a Maré usa a onda gigante e o redemoinho
+      fires = 0;
+      lab.pilaresStrike({ ...base, kind: 'pilares', params: { pillar: 1.9 } }, [pos]);
+      for (let i = 0; i < 10; i++) lab.update(1 / 60);
+      if (['tormenta', 'oriental', 'impacto', 'geada', 'lunar', 'yete', 'guardiao', 'tigre'].includes(f.id)) expect(fires, f.id).toBe(0);
+    }
+  });
+});

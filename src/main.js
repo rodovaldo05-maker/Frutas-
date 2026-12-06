@@ -51,7 +51,7 @@ import { buildMarket } from './world/npcs.js';
 import { fruitThumbs } from './fruits/fruitArt.js';
 import { fruitUrl } from './ui/sprites.js';
 import { FruitShop } from './ui/fruitShop.js';
-import { eat, findItem, isWaterCursed, ensureBag, rarityOf } from './fruits/roulette.js';
+import { eat, findItem, isWaterCursed, ensureBag, rarityOf, ensureConsumed, switchEaten } from './fruits/roulette.js';
 import { RANK, FRUIT, fruitName, draw as drawFruit, validate as validateFruits } from './fruits/catalog.js';
 import { CatalogScreen } from './ui/catalogScreen.js';
 import { maxStamina, maxHealth, maxEnergy, POINTS_PER_LEVEL, damageMultipliers } from './progression/status.js';
@@ -2597,7 +2597,34 @@ async function boot() {
     },
     onHold: () => applyHeld(),
     onEat: (item) => startEating(item),
+    onSwitch: (fruitId) => switchFruit(fruitId),
+    masteryOf: (fruitId) => ({ level: domainOf(save, fruitId).level, awake: !!save.awakened?.[fruitId] }),
   });
+  // Bolsa de frutas consumidas: troca a fruta ativa sem perder nada (fora de combate, no chão)
+  function switchFruit(fruitId) {
+    if (ctl.state !== 'ground' || animator.eat || powers.busy || fatal || transition) {
+      hud.toast('Para trocar de fruta, fique parado no chão e fora de uma técnica.');
+      return false;
+    }
+    const near = arena.targets.some((t) => t.alive && t.hostile && t.state && t.state !== 'idle' && Math.hypot(t.pos.x - ctl.pos.x, t.pos.z - ctl.pos.z) < 18);
+    if (near) {
+      hud.toast('Saia do combate para trocar de fruta.', 'bad');
+      return false;
+    }
+    if (form) setForm(null, true);
+    const r = switchEaten(save, fruitId);
+    if (!r) return false;
+    applyFruit();
+    refreshProfile();
+    const f = eatenFruit();
+    fx.burst({ x: ctl.pos.x, y: ctl.pos.y + 1.5, z: ctl.pos.z }, f?.color ?? '#ffd36b', { count: 24, speed: 4, up: 3 });
+    fx.ring(ctl.pos, f?.color ?? '#ffd36b', 3, 0.5);
+    audio.play('base', 'wing', 0.9);
+    hud.toast(`Fruta ativa: ${fruitLabel(r.eaten)} · maestria ${domainOf(save, fruitId).level}`, 'gold');
+    saveNow(true);
+    return true;
+  }
+  ensureConsumed(save);
   const villageUi = new VillageUi({
     save,
     villagers,

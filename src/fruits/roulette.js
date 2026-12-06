@@ -105,13 +105,33 @@ export function hold(save, uid) {
   return save.held;
 }
 
-// Comer: a fruta sai da mochila e substitui a atual
+// Bolsa de frutas consumidas: toda fruta já comida fica guardada (com maestria, despertar e
+// trilhas, que já são guardados por fruta) e pode voltar a ser a fruta ativa a qualquer hora
+export function ensureConsumed(save) {
+  const list = Array.isArray(save.consumed) ? save.consumed.filter((id) => typeof id === 'string' && FRUIT[id]) : [];
+  save.consumed = [...new Set(list)];
+  if (save.eaten?.fruit && FRUIT[save.eaten.fruit] && !save.consumed.includes(save.eaten.fruit)) save.consumed.push(save.eaten.fruit);
+  return save.consumed;
+}
+
+// Trocar a fruta ativa por uma da bolsa de consumidas (nada se perde)
+export function switchEaten(save, fruitId) {
+  if (!ensureConsumed(save).includes(fruitId)) return null;
+  if (save.eaten?.fruit === fruitId) return null;
+  const previous = save.eaten || null;
+  save.eaten = { fruit: fruitId, at: Date.now() };
+  return { eaten: save.eaten, previous };
+}
+
+// Comer: a fruta sai da mochila e vira a ativa; a anterior vai para a bolsa de consumidas
 export function eat(save, uid) {
   const it = remove(ensureBag(save), uid);
   if (!it) return null;
+  ensureConsumed(save);
   const previous = save.eaten || null;
   save.eaten = { fruit: it.fruit, at: Date.now() };
-  return { eaten: save.eaten, previous };
+  ensureConsumed(save);
+  return { eaten: save.eaten, previous, repeat: previous?.fruit === it.fruit };
 }
 
 export function discard(save, uid) {

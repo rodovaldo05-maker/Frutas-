@@ -124,6 +124,7 @@ export function newSave() {
     nextUid: 1,
     held: null, // fruta na mão (uid)
     eaten: null, // fruta comida { fruit, rarity }
+    consumed: [], // bolsa de frutas consumidas (ids); a ativa é eaten
 
     missions: {},
   };

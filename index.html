@@ -307,6 +307,11 @@
           <div class="choice" id="bag-sort"><button data-sort="nivel" class="active">Raridade</button><button data-sort="nome">Nome</button><button data-sort="data">Data</button></div>
           <button class="btn small-btn" id="bag-catalog" data-icon="credits">Catálogo</button>
         </div>
+        <!-- frutas já comidas: guardam maestria e despertar; toque para usar -->
+        <div class="consumed-box hidden" id="bag-consumed-box">
+          <div class="consumed-head">Frutas consumidas <span class="muted">· toque para usar (a atual fica guardada)</span></div>
+          <div class="consumed-row" id="bag-consumed"></div>
+        </div>
         <div class="fruit-grid" id="bag-grid"></div>
         <div class="bag-actions" id="bag-actions">
           <span id="bag-selected" class="muted">Toque numa fruta para ver as ações.</span>

@@ -1412,3 +1412,15 @@ body.lefty .act.special { right: auto; left: calc(170px * var(--btn) + var(--saf
 .gbar.power i { background: linear-gradient(90deg, #8a6a1a, #ffd36b); }
 .gbar.full { border-color: #ffe9a0; box-shadow: 0 0 6px rgba(255, 220, 140, 0.8); }
 .gbar span { position: relative; display: block; text-align: center; font: 800 8px/10px var(--body-font); color: #fff; text-shadow: 0 1px 2px #000; white-space: nowrap; }
+
+/* bolsa de frutas consumidas (no topo da mochila) */
+.consumed-box { margin: 4px 0 6px; padding: 4px 6px; border-radius: 10px; background: rgba(21, 17, 42, 0.6); border: 1px solid #5a4a2a; }
+.consumed-box.hidden { display: none; }
+.consumed-head { font: 800 12px var(--body-font); color: #ffe9b3; margin-bottom: 3px; }
+.consumed-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.consumed-card { position: relative; flex: 0 0 auto; width: 92px; display: grid; justify-items: center; gap: 1px; padding: 4px; border-radius: 9px; background: rgba(14, 11, 28, 0.85); border: 2px solid var(--rc, #888); color: #fff4d8; font: 700 10.5px var(--body-font); }
+.consumed-card img { width: 42px; height: 42px; object-fit: contain; }
+.consumed-card b { font-size: 10.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.consumed-card small { font-size: 9px; color: #cdbf9e; }
+.consumed-card.on { box-shadow: 0 0 0 2px #fff3c0, 0 0 10px var(--rc, #ffd36b); }
+.consumed-card em { position: absolute; top: 2px; right: 3px; font: 800 8px var(--body-font); font-style: normal; color: #2b1805; background: #ffd36b; border-radius: 6px; padding: 0 4px; }

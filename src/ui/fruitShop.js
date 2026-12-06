@@ -6,6 +6,7 @@
 import {
   BAG_SIZE, FRAGMENTS_PER_KEY, spin, spinBlock, trade, tradeValue, makeKeys, bulkCandidates, pityLeft,
   toggleFav, discard, hold, sortBag, findItem, ensureBag, rarityOf,
+  ensureConsumed,
 } from '../fruits/roulette.js';
 import { RANK, RANKS, FRUITS, FRUIT, TABLES, chances, fruitLabel } from '../fruits/catalog.js';
 
@@ -15,8 +16,8 @@ const pct = (x) => `${(x * 100).toLocaleString('pt-BR', { maximumFractionDigits:
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 export class FruitShop {
-  constructor({ save, thumbs, audio, toast, openModal, closeModal, onChange, onHold, onEat, onDetail, reducedFx }) {
-    Object.assign(this, { save, thumbs, audio, toast, openModal, closeModal, onChange, onHold, onEat, onDetail, reducedFx });
+  constructor({ save, thumbs, audio, toast, openModal, closeModal, onChange, onHold, onEat, onDetail, reducedFx, onSwitch = () => {}, masteryOf = () => null }) {
+    Object.assign(this, { save, thumbs, audio, toast, openModal, closeModal, onChange, onHold, onEat, onDetail, reducedFx, onSwitch, masteryOf });
     this.filter = 'todas';
     this.sort = 'nivel';
     this.selected = null;
@@ -77,13 +78,23 @@ export class FruitShop {
     $('bag-eat').addEventListener('click', async () => {
       const it = this.sel();
       if (!it) return;
-      const now = this.save.eaten ? `Sua fruta atual (${fruitLabel(this.save.eaten.fruit)}) será substituída.` : 'Você só pode ter uma fruta por vez.';
+      const now = this.save.eaten ? `Sua fruta atual (${fruitLabel(this.save.eaten.fruit)}) vai para a bolsa de consumidas, com a maestria guardada.` : '';
       const water = ['mare', 'geada'].includes(it.fruit) ? '' : ' Usuários desta fruta afundam na água funda.';
       if (!(await this.confirm(`Comer a fruta ${fruitLabel(it.fruit)}? ${now}${water}`))) return;
       this.closeModal('bag');
       this.onEat(it);
     });
     $('bag-trade').addEventListener('click', () => this.tradeOne(this.sel()));
+    $('bag-consumed').addEventListener('click', async (e) => {
+      const card = e.target.closest('[data-fruit]');
+      if (!card) return;
+      const id = card.dataset.fruit;
+      if (this.save.eaten?.fruit === id) return this.toast(`${fruitLabel(id)} já é a sua fruta ativa.`);
+      if (!(await this.confirm(`Usar a fruta ${fruitLabel(id)}? ${this.save.eaten ? `${fruitLabel(this.save.eaten.fruit)} fica guardada com a maestria.` : ''}`))) return;
+      if (this.onSwitch(id)) {
+        this.closeModal('bag');
+      }
+    });
     $('bag-fav').addEventListener('click', () => {
       const it = this.sel();
       if (!it) return;
@@ -303,6 +314,15 @@ export class FruitShop {
   renderBag() {
     const s = this.save;
     $('bag-title').textContent = `Mochila de frutas · ${s.bag.length}/${BAG_SIZE}`;
+    const eatenList = ensureConsumed(s);
+    $('bag-consumed-box').classList.toggle('hidden', !eatenList.length);
+    $('bag-consumed').innerHTML = eatenList
+      .map((id) => {
+        const m = this.masteryOf(id);
+        const on = s.eaten?.fruit === id;
+        return `<button class="consumed-card${on ? ' on' : ''}" data-fruit="${id}" style="--rc:${RANK[rarityOf({ fruit: id })].cor}"><img src="${this.thumb(id)}" alt="" /><b>${fruitLabel(id)}</b><small>${m ? `Maestria ${m.level}${m.awake ? ' · Desperta' : ''}` : ''}</small>${on ? '<em>Em uso</em>' : ''}</button>`;
+      })
+      .join('');
     $('bag-frags').textContent = fmt(s.fragments);
     $('bag-keys').textContent = fmt(s.keys);
     let list = sortBag(s.bag, this.sort);

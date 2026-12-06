@@ -1383,3 +1383,14 @@ body.touch .skill-list.many .skill-row { height: 22px; grid-template-columns: 20
 body.touch .skill-list.many .skill-row .use { display: none; }
 body.touch .skill-list.many .skill-row kbd { font-size: 11px; }
 body.touch .skill-list.many .skill-row .name { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+/* botões do guia mais discretos: ocupam menos a tela */
+.act.special { width: calc(46px * var(--btn)); height: calc(46px * var(--btn)); right: calc(176px * var(--btn) + var(--safe-r)); bottom: calc(74px * var(--btn) + var(--safe-b)); font-size: calc(8.5px * var(--btn)); opacity: 0.85; }
+body.lefty .act.special { left: calc(176px * var(--btn) + var(--safe-l)); }
+#act-row .act.form, #act-row .act.fatal { width: 38px; height: 38px; }
+#act-row .act.form span, #act-row .act.fatal span { font-size: 8.5px; }
+body.touch .skill-list.many { width: 236px; }
+body.touch .skill-list.many .skill-row { height: 19px; font-size: 9.5px; }
+body.touch .skill-list.many .skill-row kbd { font-size: 10px; }
+body.touch .skill-list.many .skill-row .name { padding: 0 5px; }
+body.touch .skill-list.many .skill-row .name small { display: none; }

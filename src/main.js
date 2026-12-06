@@ -1708,7 +1708,7 @@ async function boot() {
     // Transformar: com qualquer fruta (toque = despertar; trás + toque = forma das frutas de fera)
     $('btn-form').classList.toggle('hidden', !f);
     $('btn-special').classList.toggle('hidden', !fruitOn);
-    $('btn-fatal').classList.toggle('hidden', !f);
+    $('btn-fatal').classList.add('hidden'); // só aparece quando o golpe fatal estiver disponível
     if (f) {
       $('btn-form').style.setProperty('--fc', f.color);
       $('btn-special').style.setProperty('--fc', f.color);

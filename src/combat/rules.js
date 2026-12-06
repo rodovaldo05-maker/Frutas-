@@ -13,19 +13,21 @@ export const M = 2.2;
 export const ATTACKS = {
   jab: { clip: 'jab', nome: 'Jab', damage: 10, posture: 8, range: 1.5 * M, knock: 0.6 * M, reaction: 'leve', hitstop: 0.06, lunge: 0.35 * M },
   direto: { clip: 'direto', nome: 'Direto', damage: 12, posture: 10, range: 1.6 * M, knock: 0.8 * M, reaction: 'leve', hitstop: 0.07, lunge: 0.45 * M },
-  gancho: { clip: 'gancho', nome: 'Gancho', damage: 16, posture: 18, range: 1.5 * M, knock: 1.6 * M, reaction: 'media', hitstop: 0.1, lunge: 0.5 * M, heavy: true },
+  gancho: { clip: 'gancho', nome: 'Gancho', damage: 16, posture: 14, range: 1.5 * M, knock: 1.6 * M, reaction: 'media', hitstop: 0.1, lunge: 0.5 * M, heavy: true },
 };
 export const COMBO = ['jab', 'direto', 'gancho'];
 
 export const GUARD = {
   frontal: 0.25, // cosseno mínimo entre a frente do defensor e o atacante
   reduce: 0.7, // defesa comum: −70% do dano de frente
-  perfect: 0.15, // defesa perfeita: começou a defender até 0,15 s antes do golpe
+  perfect: 0.1, // aparada (Guia V5.2): começou a defender até 0,1 s antes do golpe
+  perfectCooldown: 0.45, // apertar Defender de novo antes de 0,45 s não abre outra aparada
   stunAttacker: 0.6, // atacante atordoado depois de uma defesa perfeita
   postureMax: 100,
-  postureRegen: 22, // por segundo, depois de 1,2 s sem perder postura
+  postureRegen: 18, // por segundo, depois de 1,2 s sem perder postura (guia)
   postureDelay: 1.2,
-  breakStun: 1.2, // postura zerada: guarda quebrada
+  breakStun: 0.8, // postura zerada: guarda quebrada (guia), volta com 50 de postura
+  breakPosture: 50,
 };
 
 const REACTION = { leve: 0.32, media: 0.5, pesada: 0.75 };
@@ -194,16 +196,22 @@ export class Guard {
     this.since = 0; // tempo segurando Defender
     this.idle = 0;
     this.stun = 0;
+    this.sinceRelease = 9; // tempo desde que soltou Defender
+    this.spam = false; // apertou de novo rápido demais: sem aparada nesta guarda
   }
 
   set(holding, dt) {
     if (this.stun > 0) holding = false;
+    if (holding && !this.holding) this.spam = this.sinceRelease < GUARD.perfectCooldown;
+    this.sinceRelease = holding ? 0 : this.sinceRelease + dt;
     this.since = holding ? (this.holding ? this.since + dt : 0) : 0;
     this.holding = holding;
   }
 
   update(dt) {
+    const was = this.stun;
     this.stun = Math.max(0, this.stun - dt);
+    if (was > 0 && this.stun <= 0 && this.posture <= 0) this.posture = GUARD.breakPosture; // guarda volta com 50
     this.idle += dt;
     if (this.idle >= GUARD.postureDelay) this.posture = Math.min(this.postureMax, this.posture + GUARD.postureRegen * dt);
   }
@@ -211,7 +219,7 @@ export class Guard {
   // Recebe um golpe; devolve { result: 'hit' | 'block' | 'perfect' | 'break', damage }
   receive(damage, postureDamage, { frontal, perfectWindow = GUARD.perfect, reduce = GUARD.reduce, postureMult = 1 } = {}) {
     if (this.holding && frontal) {
-      if (this.since <= perfectWindow) return { result: 'perfect', damage: 0 };
+      if (this.since <= Math.min(perfectWindow, GUARD.perfect + 0.05) && !this.spam) return { result: 'perfect', damage: 0 };
       this.idle = 0;
       this.posture -= postureDamage * postureMult;
       if (this.posture <= 0) {

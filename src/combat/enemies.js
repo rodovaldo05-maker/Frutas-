@@ -16,6 +16,9 @@ import { trimShadows, LOD_FAR, LOD_FACE } from '../characters/shadows.js';
 const SLEEP_RANGE = 160;
 import { bakeStatic } from '../optimization/bake.js';
 
+// Guia V5.2: escala de dano por golpe seguido no mesmo combo
+const COMBO_SCALE = [1, 0.85, 0.7, 0.55, 0.4];
+
 export const ARENA = { x: -16, z: -10, radius: 15 };
 
 export const RECRUTA = {
@@ -276,6 +279,10 @@ export class Recruta {
   // ===== Golpe recebido do jogador =====
   receiveHit({ attacker, attack, damage, effect = null }) {
     if (!this.alive) return null;
+    // Guia V5.2: dano cai em combos longos (1 / 0,85 / 0,70 / 0,55 / 0,40)
+    this.comboN = (this.comboT ?? 0) > 0 ? (this.comboN ?? 0) + 1 : 0;
+    this.comboT = 1.2;
+    damage = Math.max(damage > 0 ? 1 : 0, Math.round(damage * COMBO_SCALE[Math.min(this.comboN, COMBO_SCALE.length - 1)]));
     if (effect) this.applyEffect(effect, attacker);
     this.recentHits += 1;
     this.recentT = 2;
@@ -312,6 +319,11 @@ export class Recruta {
   // ===== Pensar e mover =====
   // player: { pos, yaw, alive, canBeTargeted }; arena: token de ataque; hit(): golpe no jogador
   update(dt, player, arena) {
+    // golpe fatal em andamento: todos os outros ficam parados
+    if (this.cinematic > 0) {
+      this.cinematic -= dt;
+      return;
+    }
     this.t += dt;
     this.clock += dt;
     this.arenaRef = arena;
@@ -364,7 +376,7 @@ export class Recruta {
         this.guard.set(this.guardT > 0, dt);
         if (dist > 2.9 * this.scale) {
           want = toP.clone().normalize();
-          speed = this.def.speed * (this.guard.holding ? 0.4 : 1);
+          speed = this.def.speed * (this.guard.holding ? 0.4 : 1) * (this.slowT > 0 ? 0.6 : 1);
         } else {
           // rodeia devagar esperando a vez
           want.set(toP.z, 0, -toP.x).normalize().multiplyScalar(this.strafe);
@@ -403,7 +415,7 @@ export class Recruta {
           this.set('chase');
           break;
         }
-        a.t += dt * this.def.clipSpeed;
+        a.t += dt * this.def.clipSpeed * (this.slowT > 0 ? 0.75 : 1);
         if (!a.struck && a.t >= a.tm.release) {
           a.struck = true;
           const atk = ATTACKS[a.id];
@@ -519,6 +531,20 @@ export class Recruta {
       this.guard.holding = false;
     }
     if (e.burn) this.burn = Math.max(this.burn, e.burn);
+    // lentidão: 60% da velocidade por 2,5 s (sem acumular)
+    if (e.slow) this.slowT = Math.max(this.slowT ?? 0, 2.5);
+    // choque: paralisia curta (máx. 0,4 s), interrompe o ataque
+    if (e.shock && this.alive && this.frozen <= 0) {
+      this.attack = null;
+      if (this.arenaRef?.token === this) this.arenaRef.token = null;
+      this.set('stun');
+      this.stunTime = Math.max(this.stunTime ?? 0, Math.min(0.4, e.shock));
+    }
+    // limites de malabarismo: 2 lançadores e 4 golpes no ar por combo
+    if (this.lift > 0) this.airHits = (this.airHits ?? 0) + 1;
+    if (e.launch && ((this.launches ?? 0) >= 2 || (this.airHits ?? 0) >= 4)) e = { ...e, launch: 0, hop: 0 };
+    else if (e.launch) this.launches = (this.launches ?? 0) + 1;
+    if ((this.airHits ?? 0) >= 4) e = { ...e, hop: 0 };
     if ((e.freeze || e.launch) && this.alive) {
       if (this.arenaRef?.token === this) this.arenaRef.token = null;
       this.set('stun');
@@ -549,6 +575,13 @@ export class Recruta {
       this.frozen = Math.max(0, this.frozen - dt);
       this.knock.set(0, 0, 0);
     }
+    this.comboT = Math.max(0, (this.comboT ?? 0) - dt);
+    if (this.comboT <= 0) {
+      this.comboN = 0;
+      this.launches = 0;
+      this.airHits = 0;
+    }
+    this.slowT = Math.max(0, (this.slowT ?? 0) - dt);
     if (this.burn > 0 && this.alive) {
       this.burn = Math.max(0, this.burn - dt);
       this.burnTick += dt;
@@ -560,7 +593,7 @@ export class Recruta {
       }
     }
     if (this.liftV !== 0 || this.lift > 0) {
-      this.liftV -= 30 * dt;
+      this.liftV -= 36 * dt; // +20% de gravidade (guia)
       this.lift = Math.max(0, this.lift + this.liftV * dt);
       if (this.lift <= 0 && this.liftV < 0) this.liftV = 0;
     }

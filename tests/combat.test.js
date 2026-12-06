@@ -142,7 +142,7 @@ describe('treino em combate', () => {
     for (const k of ['resistencia', 'reflexos', 'defesa']) t.attrs[k].level = 100;
     const b = bonuses(t);
     expect(b.mitigation).toBeCloseTo(0.15);
-    expect(b.perfectWindow).toBeCloseTo(0.2);
+    expect(b.perfectWindow).toBeCloseTo(0.15) // guia V5.2: aparada 0,1 s + até 0,05 de Reflexos;
     expect(b.blockReduce).toBeCloseTo(0.8);
     expect(b.dodgeTime).toBeCloseTo(1.1);
   });

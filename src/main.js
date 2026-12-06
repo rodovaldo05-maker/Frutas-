@@ -55,12 +55,13 @@ import { eat, findItem, isWaterCursed, ensureBag, rarityOf } from './fruits/roul
 import { RANK, FRUIT, fruitName, draw as drawFruit, validate as validateFruits } from './fruits/catalog.js';
 import { CatalogScreen } from './ui/catalogScreen.js';
 import { maxStamina, maxHealth, maxEnergy, POINTS_PER_LEVEL, damageMultipliers } from './progression/status.js';
-import { computeDamage } from './combat/rules.js';
+import { computeDamage, isFrontal } from './combat/rules.js';
 import { FruitPowers } from './combat/powers.js';
 import { powersOf } from './fruits/powers.js';
 import { GUIDE, guidePowers, shapesOf } from './combat/guide/guideData.js';
 import { CommandReader, TransformReader, COMMANDS, CMD } from './combat/guide/commands.js';
-import { GuideResources, AWAKEN_GUIDE, FORM_GUIDE } from './combat/guide/resources.js';
+import { GuideResources, AWAKEN_GUIDE, FORM_GUIDE, FATAL } from './combat/guide/resources.js';
+import { SLOT_INFO } from './combat/guide/guideData.js';
 import { fruitStyle } from './combat/rules.js';
 import { FRUTOMotion } from './animation/fruto-motion.js';
 import { domainOf, addDomainXp, domainBonus } from './progression/domain.js';
@@ -313,6 +314,8 @@ async function boot() {
   let formTotal = 0;
   let transition = null; // { shape, t (ticks), cost }
   let safeLand = false; // a forma acabou no ar: pouso sem dano de queda
+  let fatal = null; // golpe fatal em andamento { target, t, dur, hits, name, color }
+  let specialPreview = 'neutro'; // variante que o Especial soltaria agora (seta no botão)
   // números da forma + marcos de transformação da sincronia (atualização 23)
   function formModsNow() {
     const fm = formMods(form?.id, form?.shape);
@@ -887,8 +890,80 @@ async function boot() {
     if (air) safeLand = true;
     hud.toast(timeout ? 'A forma acabou: de volta à forma humana.' : 'Forma humana');
   }
+  // ===== Golpe fatal (guia): alvo com ≤15% de vida, 75 de Fúria, uma vez por vida do inimigo =====
+  function fatalTarget() {
+    let best = null;
+    let bd = 7;
+    for (const t of arena.targets) {
+      if (!t.alive || !t.hostile || !t.maxHealth || t.health / t.maxHealth > FATAL.hp || t.fatalLife === t.life) continue;
+      if (Math.abs(t.pos.y - ctl.pos.y) > 4) continue;
+      const d = Math.hypot(t.pos.x - ctl.pos.x, t.pos.z - ctl.pos.z);
+      if (d < bd) {
+        bd = d;
+        best = t;
+      }
+    }
+    return best;
+  }
+  function tryFatal() {
+    const f = eatenFruit();
+    if (!f || fatal) return;
+    const t = fatalTarget();
+    if (!t) return hud.toast('Golpe fatal: chegue perto de um inimigo com 15% de vida ou menos.');
+    if (guideRes.fury < FATAL.cost) return hud.toast(`Golpe fatal: precisa de ${FATAL.cost} de Fúria (${Math.floor(guideRes.fury)}/${FATAL.cost}).`);
+    if (ctl.state !== 'ground' || ctl.stunned > 0 || ctl.faint > 0) return;
+    guideRes.spendFury(FATAL.cost);
+    t.fatalLife = t.life; // uma vez por vida do inimigo
+    ctl.yaw = Math.atan2(t.pos.x - ctl.pos.x, t.pos.z - ctl.pos.z);
+    // a entrada pode ser defendida
+    if (t.guard?.holding && isFrontal(t, ctl.pos)) {
+      floats.add({ x: t.pos.x, y: t.pos.y + 3.2, z: t.pos.z }, 'Defendeu o fatal!', 'bloqueio');
+      return;
+    }
+    const g = GUIDE[f.id];
+    fatal = { target: t, t: 0, dur: Math.min(5, Math.max(3, g?.fatalTempo ?? 4)), hits: 0, name: g?.fatal ?? 'Golpe Fatal', color: f.color };
+    for (const o of arena.targets) if (o.alive) o.cinematic = fatal.dur + 0.3; // todos param
+    hud.toast(`${fatal.name}!`, 'gold');
+    audio.play('base', 'wing', 1);
+  }
+  function fatalStep(dt) {
+    const F = fatal;
+    F.t += dt;
+    const t = F.target;
+    ctl.invulnerable = Math.max(ctl.invulnerable, 0.3);
+    ctl.attackLock = Math.max(ctl.attackLock, 0.1);
+    ctl.yaw = Math.atan2(t.pos.x - ctl.pos.x, t.pos.z - ctl.pos.z);
+    cam.yaw += dt * 0.5; // câmera gira devagar em volta (cinemática simples)
+    const at = { x: t.pos.x, y: t.pos.y + 1.8, z: t.pos.z };
+    const want = Math.min(4, Math.floor(F.t / (F.dur * 0.18)));
+    while (F.hits < want) {
+      F.hits += 1;
+      fx.flash(at, F.color, 3 + F.hits, 0.25);
+      fx.burst(at, F.color, { count: 14 + F.hits * 4, speed: 5, up: 3 });
+      lab.punch(eatenFruit()?.id ?? 'impacto', at, { x: Math.sin(ctl.yaw), y: 0, z: Math.cos(ctl.yaw) }, 2);
+      shake = Math.max(shake, 0.15 + F.hits * 0.05);
+      audio.play('impacto', 'acerto', 0.8 + F.hits * 0.05);
+    }
+    if (F.t < F.dur) return;
+    fatal = null;
+    for (const o of arena.targets) o.cinematic = 0;
+    if (!t.alive) return;
+    t.guard.holding = false;
+    const r = t.receiveHit({ attacker: { x: ctl.pos.x, y: ctl.pos.y, z: ctl.pos.z, yaw: ctl.yaw }, attack: { id: 'fatal', nome: F.name, posture: 0, knock: 6, reaction: 'media' }, damage: t.health + 9999 });
+    fx.ring(t.pos, F.color, 5, 0.6);
+    fx.flash(at, F.color, 7, 0.4);
+    shake = Math.max(shake, 0.4);
+    vibrate(80);
+    if (r) floats.add({ x: t.pos.x, y: t.pos.y + 3.4, z: t.pos.z }, 'K.O.!', 'forte');
+  }
   // um passo (60 Hz) do Especial e do Transformar
   function guideStep(inp, dt) {
+    if (fatal) {
+      fatalStep(dt);
+      guideRes.update(dt, true);
+      return false;
+    }
+    if (inp.fatalPressed) tryFatal();
     const f = eatenFruit();
     const fruitOn = save.equipped === 'fruta' && !!f;
     input.fruitMode = fruitOn;
@@ -904,6 +979,7 @@ async function boot() {
       }
     }
     const airborne = ctl.state === 'air' || ctl.state === 'glide';
+    specialPreview = airborne ? 'ar' : inp.crouch ? 'baixo' : cmdReader.side > 0 ? 'frente' : cmdReader.side < 0 ? 'tras' : cmdReader.holding ? 'segurar' : 'neutro';
     const free = ctl.busyT <= 0 && ctl.stunned <= 0 && !ctl.dash && !combat.runner.busy && !ctl.guarding && ctl.faint <= 0 && !transition;
     const canAct = free && (ctl.state === 'ground' || airborne);
     if (fruitOn) {
@@ -3508,6 +3584,27 @@ async function boot() {
       meditationAura.update(animDt, { on: !!cultivating, root: player.body.root.position, enter: cultivating?.enter ?? 0, breath: cultivating ? animator.meditate?.breath ?? 0 : 0, lift: cultivating?.lv ?? 0, height: CULTIVO.height });
       if (mode === 'game') {
         skillBar.update(powers, true, save.equipped === 'arma' ? blade : save.equipped === 'estilo' ? art : powers);
+        // Guia V5.2: Fúria, Poder, tempos da forma e do despertar, seta do Especial e botão Fatal
+        {
+          const f = eatenFruit();
+          $('dock-guide').classList.toggle('hidden', !f);
+          if (f) {
+            const fu = guideRes.fury;
+            const po = guideRes.power;
+            $('bar-fury').style.transform = `scaleX(${fu / 100})`;
+            $('bar-power').style.transform = `scaleX(${po / 100})`;
+            $('bar-fury').parentElement.classList.toggle('full', fu >= 100);
+            $('bar-power').parentElement.classList.toggle('full', po >= 100);
+            setText($('txt-fury'), form && formLeft > 0 ? `Fúria ${Math.floor(fu)} · forma ${Math.ceil(formLeft)}s` : transition ? 'Transformando…' : `Fúria ${Math.floor(fu)}`);
+            setText($('txt-power'), powers.awakened && powers.awakenLeft != null ? `Despertar ${Math.ceil(powers.awakenLeft)}s` : `Poder ${Math.floor(po)}`);
+            const arrow = $('btn-special').querySelector('.arrow');
+            if (arrow.dataset.a !== SLOT_INFO[specialPreview].seta) arrow.dataset.a = SLOT_INFO[specialPreview].seta;
+            const ready = !fatal && guideRes.fury >= FATAL.cost && !!fatalTarget();
+            $('btn-fatal').classList.toggle('hidden', !ready && !fatal);
+            $('btn-fatal').classList.toggle('ready', ready);
+            $('btn-form').classList.toggle('awake', !!powers.awakened);
+          } else $('btn-fatal').classList.add('hidden');
+        }
         const learned = save.vontade.armadura || save.vontade.percepcao;
         $('box-will').classList.toggle('hidden', !learned);
         if (learned) {

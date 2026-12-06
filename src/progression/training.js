@@ -153,7 +153,7 @@ export function bonuses(t, staminaBase = 100) {
     // combate
     mitigation: Math.min(0.15, 0.015 * s('resistencia')),
     dodgeTime: 1 + Math.min(0.1, 0.01 * s('reflexos')),
-    perfectWindow: 0.15 + Math.min(0.05, 0.005 * s('reflexos')),
+    perfectWindow: 0.1 + Math.min(0.05, 0.005 * s('reflexos')), // aparada do guia: 0,1 s (+ Reflexos)
     blockReduce: 0.7 + Math.min(0.1, 0.01 * s('defesa')),
     postureMult: 1 - Math.min(0.2, 0.02 * s('defesa')),
     elementalMit: Math.min(0.15, 0.015 * s('elemental')),

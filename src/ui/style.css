@@ -1402,3 +1402,13 @@ body.lefty .act.block { left: auto; right: calc(14px + var(--safe-r)); }
 body.lefty .act.crouch { left: auto; right: calc(16px + var(--safe-r)); }
 .act.special { width: calc(54px * var(--btn)); height: calc(54px * var(--btn)); right: calc(170px * var(--btn) + var(--safe-r)); bottom: calc(14px + var(--safe-b)); font-size: calc(9.5px * var(--btn)); opacity: 1; }
 body.lefty .act.special { right: auto; left: calc(170px * var(--btn) + var(--safe-l)); }
+
+/* Fúria e Poder (Guia V5.2): duas barras finas logo abaixo do status */
+.dock-guide { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 2px; }
+.dock-guide.hidden { display: none; }
+.gbar { position: relative; height: 10px; border-radius: 5px; background: rgba(10, 8, 20, 0.85); border: 1px solid #5a4a2a; overflow: hidden; }
+.gbar i { position: absolute; inset: 0; transform-origin: left; transform: scaleX(0); }
+.gbar.fury i { background: linear-gradient(90deg, #8a1a1a, #ff5a3a); }
+.gbar.power i { background: linear-gradient(90deg, #8a6a1a, #ffd36b); }
+.gbar.full { border-color: #ffe9a0; box-shadow: 0 0 6px rgba(255, 220, 140, 0.8); }
+.gbar span { position: relative; display: block; text-align: center; font: 800 8px/10px var(--body-font); color: #fff; text-shadow: 0 1px 2px #000; white-space: nowrap; }

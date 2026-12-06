@@ -852,7 +852,7 @@ async function boot() {
     refreshFruitPowers(); // os 7 especiais da forma (dragões híbridos usam os da humana)
   }
   // ===== Guia V5.2: Transformar =====
-  // toque neutro = despertar (100 de Poder, 20 s, +10% nos especiais)
+  // despertar: a qualquer momento, sem custo, temporário (20 s, +10% nos especiais)
   function guideAwaken() {
     const f = eatenFruit();
     if (!f) return;
@@ -861,10 +861,10 @@ async function boot() {
     const st = awakenState(save, f.id, lv);
     if (st === 'prova') return hud.toast(`Prova do Despertar: acerte ${AWAKEN.trialHits} habilidades da fruta em inimigos (${trialProgress(save, f.id)}/${AWAKEN.trialHits}).`);
     if (st !== 'liberado') return hud.toast(`Despertar: maestria ${AWAKEN.level} da fruta.`);
-    if (!guideRes.spendPower(AWAKEN_GUIDE.cost)) return hud.toast(`Despertar: precisa de ${AWAKEN_GUIDE.cost} de Poder (${Math.floor(guideRes.power)}/${AWAKEN_GUIDE.cost}).`);
     powers.startAwaken(AWAKEN_GUIDE.time / (powers.awakenDrain ?? 1)); // maestria 851+: dura mais
   }
-  // trás + Transformar = forma (híbrida 50 de Fúria, completa 100; transição de 39 ticks)
+  // trás + Transformar = forma (híbrida 50 de Fúria, completa 100; transição de 39 ticks);
+  // sem tempo limite: só volta à humana tocando Transformar de novo
   function guideForm() {
     const f = eatenFruit();
     if (!f || transition) return;
@@ -872,7 +872,7 @@ async function boot() {
     const lv = domainOf(save, f.id).level;
     const hybrid = !GUIDE[f.id] || shapesOf(f.id).includes('hibrida');
     const next = !form ? (hybrid ? 'hibrida' : 'completa') : form.shape === 'hibrida' ? 'completa' : null;
-    if (!next) return hud.toast('Já está na forma completa. Segure Transformar para voltar.');
+    if (!next) return hud.toast('Já está na forma completa. Toque Transformar para voltar.');
     const why = formBlock(f.id, lv, next);
     if (why) return hud.toast(why);
     const cost = FORM_GUIDE[next].cost;
@@ -928,12 +928,13 @@ async function boot() {
     // para baixo (relativo à câmera), um modificador que não depende de onde está o alvo
     const dir = inp.moveY <= -CMD.DEAD ? -1 : 0;
     const act = f ? tfReader.step(inp.transformPressed, inp.transformHeld, dir) : null;
-    if (act === 'despertar') guideAwaken();
-    else if (act === 'forma') guideForm();
-    else if (act === 'humana') {
+    if (act === 'toque') {
+      // transformado (ou transformando): toque volta à humana; senão, despertar
       if (transition) transition = null;
       else if (form) endForm(false);
-    }
+      else guideAwaken();
+    } else if (act === 'forma') guideForm();
+    else if (act === 'segurar') guideAwaken();
     if (inp.awakenPressed) guideAwaken();
     if (transition) {
       transition.t += 1;
@@ -943,7 +944,7 @@ async function boot() {
         transition = null;
         if (eatenFruit() && guideRes.spendFury(tr.cost)) {
           setForm(tr.shape);
-          formLeft = formTotal = FORM_GUIDE[tr.shape].time;
+          formLeft = formTotal = FORM_GUIDE[tr.shape].time; // 0 = sem limite
         }
       }
     }
@@ -3576,13 +3577,17 @@ async function boot() {
           $('dock-guide').classList.toggle('hidden', !f);
           if (f) {
             const fu = guideRes.fury;
-            const po = guideRes.power;
+            // barra de baixo: tempo do despertar (sem custo; temporário)
+            const awk = powers.awakened && powers.awakenLeft != null;
+            const awkSt = awakenState(save, f.id, domainOf(save, f.id).level);
+            const awkOpen = awkSt === 'liberado';
+            const po = awk ? Math.max(0, powers.awakenLeft / AWAKEN_GUIDE.time) * 100 : awkOpen ? 100 : 0;
             $('bar-fury').style.transform = `scaleX(${fu / 100})`;
-            $('bar-power').style.transform = `scaleX(${po / 100})`;
+            $('bar-power').style.transform = `scaleX(${Math.min(1, po / 100)})`;
             $('bar-fury').parentElement.classList.toggle('full', fu >= 100);
-            $('bar-power').parentElement.classList.toggle('full', po >= 100);
-            setText($('txt-fury'), form && formLeft > 0 ? `Fúria ${Math.floor(fu)} · forma ${Math.ceil(formLeft)}s` : transition ? 'Transformando…' : `Fúria ${Math.floor(fu)}`);
-            setText($('txt-power'), powers.awakened && powers.awakenLeft != null ? `Despertar ${Math.ceil(powers.awakenLeft)}s` : `Poder ${Math.floor(po)}`);
+            $('bar-power').parentElement.classList.toggle('full', !awk && awkOpen);
+            setText($('txt-fury'), transition ? 'Transformando…' : form ? `Fúria ${Math.floor(fu)} · ${form.shape === 'completa' ? 'completa' : 'híbrida'}` : `Fúria ${Math.floor(fu)}`);
+            setText($('txt-power'), awk ? `Despertar ${Math.ceil(powers.awakenLeft)}s` : awkOpen ? 'Despertar pronto' : awkSt === 'prova' ? `Prova do despertar ${trialProgress(save, f.id)}/${AWAKEN.trialHits}` : `Despertar: maestria ${AWAKEN.level}`);
             const arrow = $('btn-special').querySelector('.arrow');
             if (arrow.dataset.a !== SLOT_INFO[specialPreview].seta) arrow.dataset.a = SLOT_INFO[specialPreview].seta;
             $('btn-form').classList.toggle('awake', !!powers.awakened);

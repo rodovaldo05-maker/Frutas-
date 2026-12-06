@@ -5,17 +5,17 @@
 //            Fora de combate, depois de 10 s, esvazia devagar (mundo aberto).
 //   Poder  — 0 a 100. +5 por especial confirmado (uma vez por execução), +2 por combo concluído,
 //            +3 na aparada; no máximo 15 por segundo; não sobe durante o despertar.
-//            Paga o despertar (100).
-//   Despertar — 20 s, +10% de dano dos especiais.
-//   Formas — híbrida 22 s, completa 18 s; transição de 39 ticks cancelada se apanhar.
+//   Despertar — a qualquer momento, sem custo; temporário (20 s), +10% de dano dos especiais.
+//   Formas — híbrida precisa de 50 de Fúria, completa de 100 (gastos ao ativar); sem tempo
+//            limite: só saem ao tocar Transformar de novo. Transição de 39 ticks cancelada se apanhar.
 
 export const VIGOR = { regen: 12, delay: 0.8 };
 export const FURY = { max: 100, hit: 3, hurt: 2, parry: 4, cap: 12, calm: 10, drain: 4 };
 export const POWER = { max: 100, special: 5, combo: 2, parry: 3, cap: 15 };
-export const AWAKEN_GUIDE = { cost: 100, time: 20, damage: 1.1 };
+export const AWAKEN_GUIDE = { cost: 0, time: 20, damage: 1.1 };
 export const FORM_GUIDE = {
-  hibrida: { cost: 50, time: 22 },
-  completa: { cost: 100, time: 18 },
+  hibrida: { cost: 50, time: 0 }, // time 0 = sem limite
+  completa: { cost: 100, time: 0 },
   transition: 39, // ticks
 };
 export const FATAL = { cost: 75, hp: 0.15 };

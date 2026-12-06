@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { GUIDE, SLOTS, validateGuide, guidePowers, shapesOf, inferShape, GUIDE_UNLOCK, SPECIAL_CAP_D, D_UNIT } from '../src/combat/guide/guideData.js';
 import { CommandReader, TransformReader, CMD, COMMANDS } from '../src/combat/guide/commands.js';
-import { GuideResources, FURY, POWER } from '../src/combat/guide/resources.js';
+import { GuideResources, FURY, POWER, FORM_GUIDE, AWAKEN_GUIDE } from '../src/combat/guide/resources.js';
 
 const KINDS = new Set(['projetil', 'investida', 'area', 'alvo', 'faixa', 'cone', 'parede', 'teleporte', 'cadeia', 'pilares', 'golpe', 'contra', 'recuo', 'queda', 'rajada', 'cura']);
 const step = (r, o = {}, ctx = {}) => r.step({ moveX: 0, moveY: 0, camYaw: 0, jumpPressed: false, crouch: false, specialPressed: false, specialHeld: false, ...o }, { ref: null, airborne: false, ...ctx });
@@ -85,14 +85,22 @@ describe('guia: leitor de comandos', () => {
     r.age();
     expect(r.peek()).toBe(null);
   });
-  it('Transformar: toque = despertar, trás = forma, segurar = humana', () => {
+  it('Transformar: toque, trás + toque = forma, segurar = despertar', () => {
     const t = new TransformReader();
-    expect(t.step(true, false, 0)).toBe('despertar');
+    expect(t.step(true, false, 0)).toBe('toque');
     expect(t.step(true, true, -1)).toBe('forma');
     expect(t.step(true, true, 0)).toBe(null);
     let out = null;
     for (let i = 0; i < CMD.HOLD && !out; i++) out = t.step(false, true, 0);
-    expect(out).toBe('humana');
+    expect(out).toBe('segurar');
+    t.step(true, true, 0);
+    expect(t.step(false, false, 0)).toBe('toque');
+  });
+  it('formas sem tempo limite; despertar sem custo', () => {
+    expect(FORM_GUIDE.hibrida).toEqual({ cost: 50, time: 0 });
+    expect(FORM_GUIDE.completa).toEqual({ cost: 100, time: 0 });
+    expect(AWAKEN_GUIDE.cost).toBe(0);
+    expect(AWAKEN_GUIDE.time).toBeGreaterThan(0);
   });
 });
 

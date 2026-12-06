@@ -101,36 +101,33 @@ export class CommandReader {
   }
 }
 
-// Leitor do botão Transformar: toque neutro = despertar; trás + toque = forma;
-// segurar 27 ticks = voltar à forma humana.
+// Leitor do botão Transformar: toque = 'toque' (despertar, ou volta à humana se transformado);
+// trás + toque = 'forma'; segurar 27 ticks = 'segurar' (despertar a qualquer momento).
 export class TransformReader {
   constructor() {
     this.hold = null;
   }
 
-  // dir: -1 trás, 0/1 resto. Devolve 'despertar' | 'forma' | 'humana' | null
+  // dir: -1 trás, 0/1 resto. Devolve 'toque' | 'forma' | 'segurar' | null
   step(pressed, held, dir) {
     if (pressed) {
       if (dir < 0) {
         this.hold = null;
         return 'forma';
       }
+      if (!held) return 'toque';
       this.hold = { t: 0 };
-      if (!held) {
-        this.hold = null;
-        return 'despertar';
-      }
       return null;
     }
     if (!this.hold) return null;
     this.hold.t += 1;
     if (!held) {
       this.hold = null;
-      return 'despertar';
+      return 'toque';
     }
     if (this.hold.t >= CMD.HOLD) {
       this.hold = null;
-      return 'humana';
+      return 'segurar';
     }
     return null;
   }

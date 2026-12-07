@@ -17,6 +17,7 @@
 import * as THREE from 'three';
 import { createFruitFX, FRUTOElements, FRUTOMythFX } from './fruto-fx.js';
 import { BestaFx } from './bestaFx.js';
+import { SkillFx } from './skillFx.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const v3 = (p) => V(p.x, p.y, p.z);
@@ -40,6 +41,8 @@ export class LabFx {
     this.zones = [];
     this.shake = shake;
     this.besta = new BestaFx(this); // habilidades da Besta mais fortes (0.27.5)
+    // Efeitos 2.0: preparação, liberação, impacto e rastro de cada habilidade (skillFx.js)
+    this.skill = new SkillFx({ scene, glow, ground, shake: (k) => shake(k), light: !!glow?.light });
     this.fx = createFruitFX({ T: THREE, scene, V, mobile, soft: false, emit, now: () => this.time, shake, calm, ground, level });
   }
 
@@ -85,10 +88,12 @@ export class LabFx {
       }
     }
     this.fx.update(dt);
+    this.skill.update(dt);
   }
 
   clear() {
     this.fx.clear();
+    this.skill.clear();
     for (const z of this.zones) this.fx.dispose(z.root);
     this.zones.length = 0;
     this.jobs.length = 0;
@@ -108,6 +113,7 @@ export class LabFx {
     const q = p.params;
     const color = p.color;
     const at = this.floor(dest);
+    this.skill.windup({ ...p, kind: p.baseKind ?? p.kind }, { pos, dir, dest: at, release });
     if (f.id === 'besta') this.besta.cast(p.slot, pos, dir);
     if (p.kind === 'alvo') {
       const total = release + (q.delay ?? 0) + (q.pulses ?? 1) * (q.interval ?? 0) + 0.4;
@@ -127,37 +133,15 @@ export class LabFx {
     const fn = this[`k_${p.kind}`];
     if (!fn) return false;
     fn.call(this, f, p, ctx);
-    if (f.id !== 'besta') this.juice(f, p, ctx);
+    this.skill.release({ ...p, kind: p.baseKind ?? p.kind }, ctx);
     return true;
-  }
-
-  // reforço para todas as frutas (0.27.5): clarão, faíscas e anel na cor da fruta no instante
-  // do golpe, e um tremor leve na habilidade mais forte (slot 3)
-  juice(f, p, { pos, dir }) {
-    if (!this.glow || !pos) return;
-    const q = p.params;
-    const reach = q.range ?? q.length ?? q.distance ?? q.radius ?? 3;
-    const g = this.floor(pos);
-    const d = dir ? v3(dir).setY(0) : V(0, 0, 1);
-    if (d.lengthSq() < 1e-6) d.set(0, 0, 1);
-    d.normalize();
-    const at = p.kind === 'area' ? g : g.clone().addScaledVector(d, Math.min(4, reach * 0.4));
-    this.glow.flash(at.clone().add(V(0, 1.2, 0)), f.color, 2.6 + p.slot * 0.8, 0.26);
-    this.glow.burst(at.clone().add(V(0, 0.8, 0)), f.color, { count: 10 + p.slot * 6, speed: 5 + p.slot, up: 4, size: 0.24, life: 0.55, gravity: -8 });
-    if (p.kind === 'area' || p.slot === 2) this.glow.ring(at, f.color, Math.min(6, (q.radius ?? 3) * 1.1), 0.45);
-    if (p.slot === 2) this.shake?.(0.06);
-    // segunda onda de choque e faíscas estiradas: o golpe médio e o forte ganham peso
-    if (p.slot >= 1) {
-      this.later(0.07, () => this.glow.ring(at, f.color, Math.min(7.5, (q.radius ?? q.range ?? 3) * 1.45), 0.5));
-      this.glow.burst(at.clone().add(V(0, 1, 0)), '#ffffff', { count: 4 + p.slot * 4, speed: 7, up: 2, size: 0.14, life: 0.3, gravity: 0 });
-    }
   }
 
   // projétil: devolve o visual que o sistema de poderes move
   projectile(p, hand, dir) {
     const f = this.fruit(p.fruit);
-    const kind = PROJECTILE[f?.id];
-    if (!f || !kind) return null;
+    if (!f) return null;
+    const kind = PROJECTILE[f.id] ?? 'orb'; // frutas sem projétil próprio: núcleo na cor da fruta (o brilho vem do Efeitos 2.0)
     const h = v3(hand);
     const d = v3(dir).normalize();
     if (f.id === 'brasa') this.fx.flash(h, '#ffd08a', 0.95, 0.23);
@@ -170,12 +154,14 @@ export class LabFx {
     // como no laboratório (launch): o projétil fica na cena fora da lista de efeitos
     const root = this.fx.projectile(h, d, p.color, kind);
     this.scene.add(root);
-    return { root, kind, color: p.color, dir: d, mesh: root, visualTimer: 0 };
+    this.skill.converge(h, p.color, 1, 8, 0.2);
+    return { root, kind, color: p.color, dir: d, mesh: root, visualTimer: 0, p };
   }
 
   travel(vis, pos, dt) {
     vis.root.position.set(pos.x, pos.y, pos.z);
     this.fx.travel(vis, dt);
+    if (vis.p) this.skill.trail(vis.p, pos);
     // reforço: halo e rastro brilhante (o projétil do laboratório é pequeno de longe)
     vis.glowT = (vis.glowT ?? 0) - dt;
     if (this.glow && vis.glowT <= 0) {
@@ -187,6 +173,7 @@ export class LabFx {
 
   projectileEnd(vis, pos, explode = 0) {
     const at = v3(pos);
+    if (vis.p) this.skill.burst(vis.p, at, explode);
     this.fx.hit(at, vis.color, vis.kind, vis.dir);
     this.glow?.flash(at, vis.color, 2.6 + explode * 0.5, 0.28);
     if (explode) this.fx.pulse(this.floor(at), vis.color, explode, 0.4);
@@ -200,6 +187,7 @@ export class LabFx {
     const a = v3(from);
     const b = v3(to);
     const d = v3(dir).normalize();
+    this.skill.dash(p, a, b, d, phase);
     if (phase === 'start') {
       const g = this.floor(a);
       if (f.id === 'impacto') this.fx.kineticBurst(g, d, 1.05, 0.28);
@@ -487,6 +475,7 @@ export class LabFx {
     const d = v3(dir);
     const r = q.radius;
     const first = i === 0;
+    this.skill.pulse(p, at, i);
     switch (f.id) {
       case 'mare':
         if (first) this.fx.tidalEye(at, { ...FRUTOElements.forMove('mare', 2, r / 4.2), life: total + 0.3 });
@@ -546,6 +535,7 @@ export class LabFx {
     const start = this.floor(start0);
     const dir = v3(dir0).normalize();
     const along = (t) => this.floor(start.clone().addScaledVector(dir, t));
+    this.skill.lane(p, start, dir, q.length, q.halfWidth);
     switch (f.id) {
       case 'mare': {
         const base = FRUTOElements.forMove('mare', 0, 1);
@@ -647,6 +637,7 @@ export class LabFx {
   // pilares: fogo da Brasa; raios da Tormenta e do Dragão Oriental; outras frutas, o próprio elemento
   pilaresStrike(p, spots) {
     const f = this.fruit(p.fruit);
+    this.skill.pillars(p, spots);
     for (const s of spots) {
       const at = this.floor(s, 0);
       if (!f || f.id === 'brasa') {
@@ -752,6 +743,7 @@ export class LabFx {
     const f = this.fruit(p.fruit);
     if (!f) return;
     const pt = v3(at);
+    this.skill.hit(p, pt, dir);
     if (f.id === 'impacto') this.fx.kineticBurst(pt, v3(dir).normalize(), 0.85, 0.33, false);
     else if (f.id === 'geada') this.fx.snow(pt, 1, 9);
     else if (f.id === 'brasa') this.fx.sparks(pt, '#ffa549', 4, 1.3, { gravity: -0.65 });

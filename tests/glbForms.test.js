@@ -55,6 +55,13 @@ describe('formas completas com modelo próprio', () => {
     step({ speed: 0, cast: 'investida', castId: 5, action: { clip: 'x', t: 0 } });
     expect(rig.current).toBe('pounce');
     step({ speed: 0 }, 300);
+    const events = [];
+    rig.onEvent = (ev) => events.push(ev);
+    step({ speed: 0, cast: 'investida', castId: 7 });
+    step({ speed: 0 }, 300);
+    step({ speed: 0, action: { clip: 'besta_m1_2', t: 0 } });
+    step({ speed: 0 }, 300);
+    expect(events).toEqual(['bote', 'ataque']);
     step({ speed: 0, cast: 'area', castId: 6 });
     expect(rig.current).toBe('roar');
     step({ speed: 0 }, 400);

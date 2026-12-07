@@ -18,7 +18,7 @@ const TICK = 1 / 60;
 const VIS = { golpe: 'cone', contra: 'area', recuo: 'area', queda: 'area', rajada: 'faixa', cura: 'area' };
 // formatos que repetem o contato em cada evento de dano da ficha
 const MULTI = new Set(['golpe', 'cone', 'area', 'cura', 'recuo']);
-const visual = (p) => (VIS[p.kind] ? { ...p, kind: VIS[p.kind] } : p);
+const visual = (p) => (VIS[p.kind] ? { ...p, kind: VIS[p.kind], baseKind: p.kind } : p); // baseKind: formato real (Efeitos 2.0)
 
 const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 

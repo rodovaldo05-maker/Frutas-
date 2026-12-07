@@ -53,6 +53,9 @@ export function registerGlbForm(fruitId, shape, gltf) {
 }
 
 const ONE_SHOT = new Set(['attack', 'pounce', 'roar', 'hit']);
+// momento de cada habilidade do modelo (fração do clipe) e o evento que ele dispara:
+// garras/cascos acertam, o bote aterrissa, o rugido sai
+export const BEAST_EVENTS = { attack: [0.35, 'ataque'], pounce: [0.55, 'bote'], roar: [0.22, 'rugido'] };
 
 // Monta a forma sobre o corpo (body: { root }). Devolve null se o modelo ainda não carregou.
 export function createGlbForm(body, fruitId, shape) {
@@ -108,7 +111,9 @@ export function createGlbForm(body, fruitId, shape) {
   let lastAction = null;
   let lastCast = null;
   let lastHurt = 0;
-  return {
+  const rig = {
+    onEvent: null, // (evento, rig): 'ataque' | 'bote' | 'rugido' — main.js liga aos efeitos
+    scale: def.height / 2.4, // tamanho da fera em relação ao modelo original
     light: true,
     glb: true,
     species: fruitId,
@@ -135,7 +140,8 @@ export function createGlbForm(body, fruitId, shape) {
         const want = Math.max(0.35, act?.duration ?? 0.6);
         const speed = clip ? Math.min(2.6, Math.max(1, clip.duration / (want * 1.6))) : 1;
         play(name, 0.08, speed);
-        shot = { name, left: clip ? clip.duration / speed : 0.6 };
+        const total = clip ? clip.duration / speed : 0.6;
+        shot = { name, left: total, total, fired: false };
       }
       lastAction = act ? { clip: act.clip, t: act.t ?? 0 } : null;
       if (ctx.hurt != null && ctx.hurt > lastHurt + 0.05 && !shot) {
@@ -145,6 +151,11 @@ export function createGlbForm(body, fruitId, shape) {
       if (ctx.hurt != null) lastHurt = ctx.hurt;
       if (shot) {
         shot.left -= dt;
+        const ev = BEAST_EVENTS[shot.name];
+        if (ev && !shot.fired && 1 - shot.left / shot.total >= ev[0]) {
+          shot.fired = true;
+          rig.onEvent?.(ev[1], rig);
+        }
         if (shot.left <= 0) shot = null;
       }
       if (!shot) {
@@ -166,4 +177,5 @@ export function createGlbForm(body, fruitId, shape) {
       for (const m of flames) m.dispose();
     },
   };
+  return rig;
 }

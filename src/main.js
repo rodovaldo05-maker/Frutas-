@@ -845,6 +845,8 @@ async function boot() {
     // híbrida: a pele cinza do laboratório vira o corpo do personagem (cores, roupa, armadura, rosto)
     if (shape === 'hibrida' && !light) dressHybrid(rig, hybridLook(), renderer.quality === 'leve' ? 2 : 1);
     form = { id: f.id, shape, rig, light };
+    // feras com modelo próprio: garras, bote e rugido no quadro certo da animação
+    if (rig.glb) rig.onEvent = (ev) => lab.skill.beast(f.id, ev, ctl.pos, { x: Math.sin(ctl.yaw), y: 0, z: Math.cos(ctl.yaw) }, rig.scale * 0.55);
     if (glb) {
       // o modelo já escondeu o corpo humano
     } else if (light) showForm(player.body, null);
@@ -3963,7 +3965,7 @@ async function boot() {
     get time() { return time; },
     get mode() { return mode; },
     get started() { return mode === 'game'; },
-    ctl, cam, renderer, input, island, ocean, quality, loop, saves, save, mission, applyStatus, shop, market, startEating, applyFruit, tracker, combat, arena, powers, fx, raceSys, chooseRace, blade, conditions, vontade, art,
+    ctl, cam, renderer, input, island, ocean, quality, loop, saves, save, mission, applyStatus, shop, market, startEating, applyFruit, tracker, combat, arena, powers, fx, lab, raceSys, chooseRace, blade, conditions, vontade, art,
     start: startGame,
     saveNow,
     applyGear,
